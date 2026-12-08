@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /account/
+
+Sitemap: https://business-deal-analyzer.pages.dev/sitemap.xml

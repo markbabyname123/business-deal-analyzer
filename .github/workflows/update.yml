@@ -1,0 +1,55 @@
+# Refreshes free US Treasury yield data, rebuilds the site and deploys it to Cloudflare Pages (free tier).
+# Runs on GitHub and Cloudflare only. Nothing depends on any personal computer or assistant.
+name: Refresh Treasury data and deploy
+on:
+  schedule:
+    - cron: '30 22 * * 1-5'   # weekdays 22:30 UTC (5:30 PM ET in winter, 6:30 PM ET in summer), after Treasury publishes
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths-ignore: ['README.md', 'PROGRESS.md']
+permissions:
+  contents: write
+  actions: write    # keepalive
+concurrency:
+  group: refresh-deploy
+  cancel-in-progress: false
+jobs:
+  refresh-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CF_TOKEN_SET: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.12' }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - name: Refresh Treasury data (keeps the last valid snapshot if the source is unavailable)
+        if: github.event_name != 'push'
+        run: python tools/update_rates.py
+      - name: Check formulas
+        run: node tests/calc.test.mjs
+      - name: Build site (uses baseUrl from site.config.json)
+        run: python tools/build.py
+      - name: Commit refreshed data
+        run: |
+          git config user.name "data-refresh-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || (git commit -m "Data refresh $(date -u +%Y-%m-%dT%H:%MZ)" && git push)
+      - name: Deploy to Cloudflare Pages
+        if: env.CF_TOKEN_SET == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: c52d4a99df796c54e477605f02dbfcf8
+        run: npx --yes wrangler@4 pages deploy public --project-name=business-deal-analyzer --branch=main --commit-dirty=true
+      - name: Deploy skipped (no Cloudflare token yet)
+        if: env.CF_TOKEN_SET != 'true'
+        run: echo "::warning::CLOUDFLARE_API_TOKEN repo secret is not set, so the refreshed data was committed but not deployed."
+      - name: Keepalive (stops GitHub disabling this schedule after 60 idle days)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/update.yml/enable" || true

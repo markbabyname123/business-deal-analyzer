@@ -1,0 +1,41 @@
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '',
+  pw_hash TEXT NOT NULL,
+  pw_salt TEXT NOT NULL,
+  plan TEXT NOT NULL DEFAULT 'free',
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE TABLE IF NOT EXISTS deals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  industry TEXT NOT NULL DEFAULT '',
+  url TEXT NOT NULL DEFAULT '',
+  basis TEXT NOT NULL DEFAULT '',
+  vals TEXT NOT NULL,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS deals_user ON deals(user_id, updated_at);
+CREATE TABLE IF NOT EXISTS alert_prefs (
+  user_id INTEGER PRIMARY KEY,
+  rate_alerts INTEGER NOT NULL DEFAULT 0,
+  threshold_bps INTEGER NOT NULL DEFAULT 10,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rate_limits (
+  k TEXT NOT NULL,
+  win INTEGER NOT NULL,
+  n INTEGER NOT NULL,
+  PRIMARY KEY (k, win)
+);

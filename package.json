@@ -1,0 +1,1 @@
+{ "name": "business-deal-analyzer", "private": true, "version": "1.0.0", "scripts": { "build": "python3 tools/build.py", "test": "node tests/calc.test.mjs" }, "devDependencies": { "wrangler": "^4" } }

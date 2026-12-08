@@ -1,0 +1,5 @@
+{
+  "baseUrl": "https://business-deal-analyzer.pages.dev",
+  "siteName": "Business Deal Analyzer",
+  "ads": { "enabled": false, "note": "AdSense is NOT active. To enable later: apply to AdSense, add the provider script to the template, publish ads.txt with the publisher ID, update privacy.html and the CSP in _headers." }
+}

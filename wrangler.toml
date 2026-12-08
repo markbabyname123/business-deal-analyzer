@@ -1,0 +1,8 @@
+name = "business-deal-analyzer"
+pages_build_output_dir = "public"
+compatibility_date = "2026-11-30"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "business-deal-analyzer"
+database_id = "02076229-e110-4ec7-af30-bd35b1594d50"

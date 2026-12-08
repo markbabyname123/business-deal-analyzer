@@ -1,0 +1,122 @@
+/* Calculator page. Recalculates on every keystroke. Works without an account (local saves). */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  if (!$('fields')) return;
+  var C = window.DealCalc, F = window.BDA.fmt, SPECS = C.SPECS;
+  var preset = {};
+  try { preset = JSON.parse(($('preset') || {}).textContent || '{}'); } catch (e) { }
+  var industry = preset.industry || '';
+  var defaults = {}; SPECS.forEach(function (s) { defaults[s[0]] = preset.values && preset.values[s[0]] != null ? preset.values[s[0]] : s[2]; });
+  var last = null;
+
+  SPECS.forEach(function (s) {
+    var l = document.createElement('label'); l.setAttribute('for', s[0]); l.textContent = s[1];
+    var i = document.createElement('input'); i.type = 'number'; i.step = 'any'; i.id = s[0]; i.inputMode = 'decimal'; i.value = defaults[s[0]];
+    l.append(i); $('fields').append(l);
+  });
+  var read = function () { var o = {}; SPECS.forEach(function (s) { o[s[0]] = $(s[0]).value === '' ? NaN : Number($(s[0]).value); }); return o; };
+  var setVals = function (v) { SPECS.forEach(function (s) { if (v[s[0]] != null) $(s[0]).value = v[s[0]]; }); };
+
+  function tr(cells, th) { var r = document.createElement('tr'); cells.forEach(function (c) { var td = document.createElement(th ? 'th' : 'td'); td.textContent = c; r.append(td); }); return r; }
+
+  function calc() {
+    var a = read(), m = C.model(a); last = m;
+    if (m.error) { $('results').textContent = m.error; $('projection').replaceChildren(); $('amort').replaceChildren(); $('risk').textContent = ''; return; }
+    var rows = [['Annual cash after debt', F.money(m.cash)], ['Monthly debt payment', F.money(m.monthly)], ['Total cash invested', F.money(m.equity)],
+      ['Cash-on-cash return', isFinite(m.cashOnCash) ? F.ratio(m.cashOnCash) + '%' : 'N/A'], ['Debt coverage (DSCR)', isFinite(m.dscr) ? F.ratio(m.dscr) + 'x' : 'N/A'],
+      ['Price / earnings', isFinite(m.priceToEarnings) ? F.ratio(m.priceToEarnings) + 'x' : 'N/A'], ['Earnings margin', isFinite(m.margin) ? F.ratio(m.margin) + '%' : 'N/A'],
+      ['Assumed valuation', F.money(m.valuation)], ['Stress cash flow', F.money(m.downside)], ['Target-return offer ceiling', F.money(m.maxOffer)],
+      ['Payback years', isFinite(m.payback) ? F.ratio(m.payback) : 'N/A']];
+    m.rows = rows;
+    $('results').replaceChildren.apply($('results'), rows.map(function (r) {
+      var b = document.createElement('div'); b.className = 'metric'; b.textContent = r[0]; var t = document.createElement('strong'); t.textContent = r[1]; b.append(t); return b;
+    }));
+    $('risk').textContent = m.notes.join(' ');
+    $('projection').replaceChildren.apply($('projection'), m.projection.map(function (p) { return tr([p.year, F.money(p.revenue), F.money(p.cash)]); }));
+    $('amort').replaceChildren.apply($('amort'), m.amort.map(function (p) { return tr([p.year, F.money(p.payment), F.money(p.interest), F.money(p.principal), F.money(p.balance)]); }));
+  }
+  $('fields').addEventListener('input', calc);
+
+  // Listing helper: opens the original listing, parses text the user pastes. No scraping.
+  $('open').onclick = function () {
+    try { var u = new URL($('url').value); if (['https:', 'http:'].indexOf(u.protocol) < 0) throw 0; window.open(u.href, '_blank', 'noopener,noreferrer'); }
+    catch (e) { $('status').textContent = 'Enter a valid HTTP(S) URL.'; }
+  };
+  $('parse').onclick = function () {
+    var count = 0, txt = $('paste').value;
+    [['price', 'asking price|purchase price'], ['revenue', 'annual revenue|gross revenue|revenue'], ['earnings', 'cash flow|annual profit|net profit|SDE|EBITDA']].forEach(function (p) {
+      var m = txt.match(new RegExp('(?:' + p[1] + ')\\s*[:=]?\\s*\\$?([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*([kKmM])?\\b', 'i'));
+      if (m) { var mult = m[2] ? (m[2].toLowerCase() === 'k' ? 1000 : 1000000) : 1; $(p[0]).value = Number(m[1].replace(/,/g, '')) * mult; count++; }
+    });
+    $('status').textContent = 'Extracted ' + count + ' fields. Verify amounts, annual periods and earnings basis; unmatched fields remain unchanged.'; calc();
+  };
+
+  // ---- Saved deals (cloud when logged in, otherwise this browser only) ----
+  var cloud = [];
+  function loadDeal(d) { setVals(d.values); $('url').value = d.url || ''; if (d.basis) $('basis').value = d.basis; calc(); $('results').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  function renderSaved() {
+    var box = $('saved'), user = window.BDA.user;
+    var list = user ? cloud : window.BDA.localDeals().map(function (d, i) { return { id: i, name: d.name || d.url || 'Deal ' + (i + 1), values: d.values, url: d.url, basis: d.basis, local: true }; });
+    $('saved-title').textContent = user ? 'Your saved deals' : 'Saved on this device';
+    var rows = list.map(function (d) {
+      var row = document.createElement('div'); row.className = 'saved-row';
+      var nm = document.createElement('span'); nm.textContent = d.name; row.append(nm);
+      var b = document.createElement('button'); b.className = 'btn small ghost'; b.textContent = 'Load'; b.onclick = function () { loadDeal(d); }; row.append(b);
+      var del = document.createElement('button'); del.className = 'btn small ghost'; del.textContent = 'Delete'; del.onclick = function () {
+        if (user) { window.BDA.api('DELETE', 'deals/' + d.id).then(refreshCloud).catch(function (e) { $('save-msg').textContent = e.message; }); }
+        else { var x = window.BDA.localDeals(); x.splice(d.id, 1); window.BDA.setLocalDeals(x); renderSaved(); }
+      }; row.append(del); return row;
+    });
+    box.replaceChildren.apply(box, rows.length ? rows : [Object.assign(document.createElement('p'), { className: 'muted', textContent: 'No saved deals yet.' })]);
+    var hint = $('guest-hint'); if (hint) hint.hidden = !!user;
+    var acct = $('account-link'); if (acct) acct.hidden = !user;
+  }
+  function refreshCloud() { return window.BDA.api('GET', 'deals').then(function (j) { cloud = j.deals; renderSaved(); }).catch(function () { cloud = []; renderSaved(); }); }
+  function saveDeal() {
+    var msg = $('save-msg'); msg.textContent = '';
+    if (!last || last.error) { msg.textContent = 'Fix the inputs before saving.'; return; }
+    var name = $('deal-name').value.trim();
+    if (!name) { msg.textContent = 'Give the deal a name first.'; $('deal-name').focus(); return; }
+    var body = { name: name, industry: industry, url: $('url').value, basis: $('basis').value, values: read() };
+    if (window.BDA.user) {
+      window.BDA.api('POST', 'deals', body).then(function () { msg.textContent = 'Saved to your account.'; $('deal-name').value = ''; return refreshCloud(); }).catch(function (e) { msg.textContent = e.message; });
+    } else {
+      var x = window.BDA.localDeals(); x.push({ name: name, url: body.url, basis: body.basis, values: body.values }); window.BDA.setLocalDeals(x);
+      msg.textContent = 'Saved on this device. Create a free account to keep deals on any device and compare them.'; $('deal-name').value = ''; renderSaved();
+    }
+  }
+  $('save').onclick = saveDeal;
+  $('deal-name').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveDeal(); } });
+  window.BDA.onAuth(function (u) { if (u) refreshCloud(); else { cloud = []; renderSaved(); } });
+
+  // ---- Export (CSV) and print ----
+  function q(v) { var s = String(v); if (/^[=+\-@\t\r]/.test(s) && isNaN(Number(s))) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; }
+  $('export').onclick = function () {
+    if (!last || last.error) { $('save-msg').textContent = 'Fix the inputs before exporting.'; return; }
+    var rows = [['Business Acquisition Deal Analyzer export'], ['Earnings basis', $('basis').value], ['Listing URL', $('url').value], [], ['Inputs']];
+    SPECS.forEach(function (s) { rows.push([s[1], $(s[0]).value]); });
+    rows.push([], ['Results']); last.rows.forEach(function (r) { rows.push(r); });
+    rows.push([], ['Five-year projection'], ['Year', 'Revenue', 'Cash after debt']); last.projection.forEach(function (p) { rows.push([p.year, Math.round(p.revenue), Math.round(p.cash)]); });
+    rows.push([], ['Loan amortization (bank + seller note)'], ['Year', 'Payments', 'Interest', 'Principal', 'Ending balance']); last.amort.forEach(function (p) { rows.push([p.year, Math.round(p.payment), Math.round(p.interest), Math.round(p.principal), Math.round(p.balance)]); });
+    rows.push([], ['Educational estimates only. Not financial advice.']);
+    var blob = new Blob([rows.map(function (r) { return r.map(q).join(','); }).join('\r\n')], { type: 'text/csv' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'deal-analysis.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  };
+  $('print').onclick = function () { window.print(); };
+  $('reset').onclick = function () { setVals(defaults); calc(); };
+
+  // ---- Treasury context ----
+  fetch('/data/rates.json').then(function (r) { return r.json(); }).then(function (d) {
+    if (!d || !isFinite(d.rate)) throw 0;
+    var ch = d.change_bps == null ? '' : ' (' + (d.change_bps > 0 ? '+' : '') + d.change_bps + ' bps vs ' + d.prev_date + ')';
+    $('macro').textContent = 'US Treasury 10-year yield: ' + d.rate + '% on ' + d.date + ch + '. Source: US Department of the Treasury.';
+  }).catch(function () { $('macro').textContent = 'Treasury rate unavailable. Use your actual lender quote.'; });
+
+  // ---- Prefill: ?price=...&revenue=... or a deal chosen on the account page ----
+  var qs = new URLSearchParams(location.search);
+  SPECS.forEach(function (s) { if (qs.has(s[0]) && isFinite(Number(qs.get(s[0])))) $(s[0]).value = Number(qs.get(s[0])); });
+  try { var pend = sessionStorage.getItem('bda_load'); if (pend) { sessionStorage.removeItem('bda_load'); loadDeal(JSON.parse(pend)); } } catch (e) { }
+  window.BDA.getModel = function () { return last; };
+  calc(); renderSaved();
+})();

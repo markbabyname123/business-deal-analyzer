@@ -1,0 +1,187 @@
+"""Static site builder. Reads src/, data/, site.config.json and tools/industries.py, writes public/.
+baseUrl is a single config value (site.config.json): change it and rebuild to move to a custom domain."""
+import json, shutil, subprocess, sys, html, datetime
+from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'tools'))
+from industries import INDUSTRIES
+
+CFG = json.loads((ROOT / 'site.config.json').read_text())
+BASE = CFG['baseUrl'].rstrip('/'); NAME = CFG['siteName']
+OUT = ROOT / 'public'
+esc = lambda s: html.escape(str(s), quote=True)
+BUILD_DATE = (ROOT / 'data' / 'rates.json').exists() and json.loads((ROOT / 'data' / 'rates.json').read_text()).get('date') or datetime.date.today().isoformat()
+
+if OUT.exists(): shutil.rmtree(OUT)
+OUT.mkdir()
+for f in ['style.css', 'calc.js', 'common.js', 'app.js', 'account.js']: shutil.copy(ROOT / 'src' / f, OUT / f)
+(OUT / 'data').mkdir()
+if (ROOT / 'data' / 'rates.json').exists(): shutil.copy(ROOT / 'data' / 'rates.json', OUT / 'data' / 'rates.json')
+if (ROOT / 'src' / 'og.png').exists(): shutil.copy(ROOT / 'src' / 'og.png', OUT / 'og.png')
+if (ROOT / 'src' / 'favicon.svg').exists(): shutil.copy(ROOT / 'src' / 'favicon.svg', OUT / 'favicon.svg')
+
+def calc_example(values):
+    js = "const c=require('%s/src/calc.js');const a=%s;console.log(JSON.stringify(c.model(a)))" % (ROOT, json.dumps(values))
+    return json.loads(subprocess.check_output(['node', '-e', js]))
+money = lambda x: ('-' if round(x) < 0 else '') + '${:,.0f}'.format(abs(x))
+ratio = lambda x: '{:.2f}'.format(x)
+
+HEADER = '''<a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="/">Deal Analyzer</a><nav aria-label="Main"><a href="/#calculators">Calculators</a><a href="/account/" id="nav-account" hidden>My deals</a><button type="button" class="linkbtn" id="nav-login" data-auth="login">Log in</button><button type="button" class="btn small" id="nav-signup" data-auth="signup">Sign up free</button><button type="button" class="linkbtn" id="nav-logout" hidden>Log out</button></nav></header>'''
+def footer():
+    links = ''.join('<a href="/%s/">%s</a>' % (i['slug'], esc(i['short'])) for i in INDUSTRIES)
+    return ('<footer><nav class="foot-links" aria-label="All calculators">%s</nav><p>Educational estimates only. Not financial, legal or tax advice. Listing data is unverified. '
+            'Not affiliated with BizBuySell, Flippa or any marketplace. Treasury data: US Department of the Treasury. '
+            '<a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></p></footer>') % links
+
+def head(title, desc, path, extra_ld=None, noindex=False, js=()):
+    url = BASE + path
+    ld = ''.join('<script type="application/ld+json">%s</script>' % json.dumps(x, separators=(',', ':')).replace('</', '<\\/') for x in (extra_ld or []))
+    robots = '<meta name="robots" content="noindex,nofollow">' if noindex else ''
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<title>%s</title><meta name="description" content="%s"><link rel="canonical" href="%s">%s'
+        '<meta property="og:type" content="website"><meta property="og:site_name" content="%s"><meta property="og:title" content="%s"><meta property="og:description" content="%s"><meta property="og:url" content="%s"><meta property="og:image" content="%s/og.png">'
+        '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="%s"><meta name="twitter:description" content="%s"><meta name="twitter:image" content="%s/og.png">'
+        '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">%s</head><body>') % (
+        esc(title), esc(desc), esc(url), robots, esc(NAME), esc(title), esc(desc), esc(url), BASE, esc(title), esc(desc), BASE, ld)
+
+def scripts(*names): return ''.join('<script src="/%s" defer></script>' % n for n in names)
+
+def calc_block(preset):
+    p = json.dumps(preset, separators=(',', ':')).replace('</', '<\\/')
+    return '''<script type="application/json" id="preset">%s</script>
+<section id="calculator" aria-labelledby="calc-h"><h2 id="calc-h">1. Listing details</h2>
+<label>Listing URL (optional)<input id="url" type="url" placeholder="https://www.example.com/listing" autocomplete="off"></label><button type="button" class="btn ghost" id="open">Open original listing</button>
+<label>Paste listing text you have permission to use<textarea id="paste" rows="4" placeholder="Asking price: $250,000&#10;Annual revenue: $400,000&#10;Cash flow: $100,000"></textarea></label><button type="button" class="btn ghost" id="parse">Extract financial fields</button>
+<p id="status" role="status" class="muted">No automated marketplace scraping. Verify all imported figures.</p></section>
+<section aria-labelledby="as-h"><h2 id="as-h">2. Acquisition assumptions</h2><div id="fields" class="grid"></div>
+<label for="basis">Earnings basis<select id="basis"><option>SDE / owner benefit</option><option>EBITDA</option><option>Net operating cash flow</option></select></label>
+<p class="muted">Enter annual earnings before acquisition debt and taxes. Avoid double-counting expenses already included. All amounts USD. <button type="button" class="linkbtn" id="reset">Reset to example numbers</button></p></section>
+<section aria-labelledby="an-h"><h2 id="an-h">3. Deal analysis</h2><div id="results" class="grid" aria-live="polite"></div><p id="risk" class="muted"></p>
+<h3>Five-year projection</h3><div class="scroll"><table><thead><tr><th>Year</th><th>Revenue</th><th>Cash after debt</th></tr></thead><tbody id="projection"></tbody></table></div>
+<details><summary>Loan amortization by year (bank loan plus seller note)</summary><div class="scroll"><table><thead><tr><th>Year</th><th>Payments</th><th>Interest</th><th>Principal</th><th>Ending balance</th></tr></thead><tbody id="amort"></tbody></table></div></details>
+<h3>Due diligence</h3><ul><li>Reconcile three years of tax returns, bank statements and financials.</li><li>Verify add-backs, owner workload, customer concentration and recurring revenue.</li><li>Check lease assignment, licenses, liabilities, inventory and working capital.</li><li>For digital assets, verify traffic, churn, source code rights and platform dependencies.</li></ul>
+<div class="actions"><button type="button" class="btn ghost" id="export">Export CSV</button><button type="button" class="btn ghost" id="print">Print / save PDF</button></div></section>
+<section aria-labelledby="sv-h"><h2 id="sv-h">4. Save and compare deals</h2>
+<div class="savebox"><label for="deal-name">Deal name<input id="deal-name" maxlength="100" placeholder="e.g. Oak Street laundromat" autocomplete="off"></label><button type="button" class="btn" id="save">Save deal</button></div><p id="save-msg" class="muted" role="status"></p>
+<p id="guest-hint" class="callout" data-guest-only>Saved on this device only. <button type="button" class="linkbtn" data-auth="signup">Create a free account</button> to keep deals on any device, compare them side by side and opt in to free Treasury rate alerts. No credit card.</p>
+<p id="account-link" hidden><a href="/account/">Open My deals to compare saved deals</a></p>
+<h3 id="saved-title">Saved deals</h3><div id="saved"></div></section>
+<section aria-labelledby="ec-h"><h2 id="ec-h">Free economic context</h2><p id="macro">Loading official Treasury rate context…</p>
+<p><a href="https://data.sba.gov/" rel="noopener">SBA open data</a> · <a href="https://www.bls.gov/data/" rel="noopener">BLS wage data</a> · <a href="https://data.census.gov/" rel="noopener">Census industry data</a></p>
+<p class="muted">Economic context is not a private-business valuation benchmark or a lender quote.</p></section>
+<aside id="ad-slot" hidden aria-label="Advertisement"></aside>''' % p
+
+def page(path, title, desc, body, ld=None, js=('calc.js', 'common.js'), noindex=False):
+    d = OUT / path.strip('/'); d.mkdir(parents=True, exist_ok=True)
+    out = head(title, desc, path, ld, noindex) + HEADER + '<main id="main">' + body + '</main>' + footer() + scripts(*js) + '</body></html>'
+    (d / 'index.html' if path != '/' else OUT / 'index.html').write_text(out)
+
+def faq_ld(faq): return {'@context': 'https://schema.org', '@type': 'FAQPage', 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in faq]}
+def app_ld(name, desc, path): return {'@context': 'https://schema.org', '@type': 'WebApplication', 'name': name, 'description': desc, 'url': BASE + path, 'applicationCategory': 'FinanceApplication', 'operatingSystem': 'Any (web browser)', 'browserRequirements': 'Requires JavaScript', 'isAccessibleForFree': True, 'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'USD'}, 'publisher': {'@type': 'Organization', 'name': NAME, 'url': BASE + '/'}}
+def crumbs(items): return {'@context': 'https://schema.org', '@type': 'BreadcrumbList', 'itemListElement': [{'@type': 'ListItem', 'position': i + 1, 'name': n, 'item': BASE + p} for i, (n, p) in enumerate(items)]}
+
+by = {i['slug']: i for i in INDUSTRIES}
+CALCS_GRID = '<div class="cards" id="calculators">' + ''.join('<a class="card" href="/%s/"><strong>%s</strong><span>%s</span></a>' % (i['slug'], esc(i['short']), esc(i['intro'][:110].rstrip(' ,.') + '…')) for i in INDUSTRIES) + '</div>'
+
+# ---------- Home ----------
+HOME_FAQ = [('Is the Business Acquisition Deal Analyzer free?', 'Yes. Every calculator is free to use with no registration. A free account, with no credit card, adds saved deals in the cloud, side-by-side comparison and optional Treasury rate alerts.'),
+ ('Does it use real listing data?', 'No. You enter the numbers, or paste listing text you are permitted to use. The tool does not scrape BizBuySell, Flippa or any marketplace.'),
+ ('What does the analyzer calculate?', 'Monthly debt payment, annual cash after debt, cash-on-cash return, debt service coverage, payback, a five-year projection, a downside stress case, a target-return offer ceiling and a yearly loan amortization schedule.'),
+ ('Where does the interest rate context come from?', 'The 10-year yield shown on the page comes from the US Department of the Treasury daily par yield curve. It is context only, not a lender quote.')]
+home_body = '''<section class="hero"><h1>Know the numbers before you buy a business.</h1>
+<p class="lede">Free deal calculators for laundromats, car washes, restaurants, SaaS, websites, e-commerce, franchises, HVAC, plumbing and accounting firms. Model seller financing and bank loans, debt coverage and downside risk in seconds.</p>
+<div class="cta" data-guest-only><button type="button" class="btn big" data-auth="signup">Create your free account</button><a class="btn big ghost" href="#calculator">Try the calculator, no sign-up</a></div>
+<div class="cta" data-user-only hidden><a class="btn big" href="/account/">Open My deals</a><a class="btn big ghost" href="#calculator">Analyze a new deal</a></div>
+<p class="muted">Free forever for the analyzer. No credit card. No marketplace scraping. Your numbers stay in your browser until you choose to save a deal.</p>
+<ul class="feat"><li><strong>Save and name deals</strong><span>Keep every deal you analyze and come back to it from any device.</span></li><li><strong>Compare side by side</strong><span>Line up two to four saved deals on cash flow, coverage and payback.</span></li><li><strong>Free rate alerts</strong><span>Opt in to Treasury 10-year yield change alerts when you create an account.</span></li></ul></section>
+''' + calc_block({'industry': ''}) + '''
+<section aria-labelledby="all-h"><h2 id="all-h">Free acquisition calculators by industry</h2><p>Each calculator uses the same transparent math with example numbers, valuation notes and a checklist for that kind of business.</p>''' + CALCS_GRID + '''</section>
+<section class="pro" aria-labelledby="pro-h"><h2 id="pro-h">Pro, coming soon</h2><p>We are exploring optional extras such as shareable deal reports and more alert types. The analyzer and the core account features stay free. Nothing to buy today.</p><button type="button" class="btn ghost" disabled>Pro: coming soon</button></section>
+<section aria-labelledby="faq-h"><h2 id="faq-h">Frequently asked questions</h2>''' + ''.join('<h3>%s</h3><p>%s</p>' % (esc(q), esc(a)) for q, a in HOME_FAQ) + '</section>'
+page('/', 'Business Acquisition Deal Analyzer | Free ROI, DSCR and Seller Financing Calculator',
+     'Free business acquisition calculator. Model price, bank and seller financing, cash flow after debt, DSCR and payback, then save and compare deals with a free account.',
+     home_body, [app_ld('Business Acquisition Deal Analyzer', 'Free business acquisition deal calculator with saved deals and comparison.', '/'), faq_ld(HOME_FAQ)], ('calc.js', 'common.js', 'app.js'))
+
+# ---------- Industry pages ----------
+for i in INDUSTRIES:
+    m = calc_example(i['values']); v = i['values']; path = '/%s/' % i['slug']
+    down_amt = v['price'] * v['down'] / 100
+    ex = '''<table><tbody>
+<tr><th scope="row">Purchase price</th><td>%s</td></tr><tr><th scope="row">Down payment (%s%%)</th><td>%s</td></tr>
+<tr><th scope="row">Bank loan (%s%% for %s years)</th><td>%s</td></tr><tr><th scope="row">Seller note (%s%% for %s years)</th><td>%s</td></tr>
+<tr><th scope="row">Monthly debt payment</th><td>%s</td></tr><tr><th scope="row">Annual earnings after owner salary and capex</th><td>%s</td></tr>
+<tr><th scope="row">Annual cash after debt</th><td>%s</td></tr><tr><th scope="row">Debt coverage (DSCR)</th><td>%sx</td></tr>
+<tr><th scope="row">Total cash invested</th><td>%s</td></tr><tr><th scope="row">Cash-on-cash return</th><td>%s%%</td></tr>
+<tr><th scope="row">Stress case (revenue down %s%%)</th><td>%s a year</td></tr></tbody></table>''' % (
+        money(v['price']), v['down'], money(down_amt), v['rate'], v['term'], money(m['bank']), v['sellerRate'], v['sellerTerm'], money(v['seller']),
+        money(m['monthly']), money(m['adjEarnings']), money(m['cash']), ratio(m['dscr']), money(m['equity']), ratio(m['cashOnCash']), v['stress'], money(m['downside']))
+    verdict = ('The stress case turns cash flow negative, which means this structure would leave no cushion if sales fell by that much.' if m['downside'] < 0 else 'Cash flow stays positive in the stress case, though always check the assumptions against your own verified numbers.')
+    refs = ''.join('<li><a href="%s" rel="noopener">%s</a></li>' % (esc(u), esc(t)) for t, u in i['refs'])
+    rel = ''.join('<a class="card" href="/%s/"><strong>%s</strong><span>%s</span></a>' % (r, esc(by[r]['short']), esc(by[r]['intro'][:90].rstrip(' ,.') + '…')) for r in i['related'])
+    body = '''<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <span>%(short)s</span></nav>
+<h1>%(h1)s</h1><p class="lede">%(intro)s</p>
+<p class="callout">Free, no sign-up needed. <span data-guest-only><button type="button" class="linkbtn" data-auth="signup">Create a free account</button> to save, name and compare deals.</span><span data-user-only hidden><a href="/account/">Open My deals</a> to compare saved deals.</span> The numbers below are an illustrative example, not market data. Replace every field with your own verified figures.</p>
+%(calc)s
+<section aria-labelledby="hv-h"><h2 id="hv-h">How to value a %(lname)s</h2>%(how)s</section>
+<section aria-labelledby="dr-h"><h2 id="dr-h">What affects the value of a %(lname)s</h2><ul>%(drivers)s</ul></section>
+<section aria-labelledby="we-h"><h2 id="we-h">Worked example</h2><p>These are <strong>illustrative example inputs, not market data or typical results</strong>. They are the numbers pre-loaded in the calculator above, so you can edit any of them and watch the results change.</p>%(ex)s<p>%(verdict)s</p>
+<p><a class="btn small" href="#calculator">Edit these numbers in the calculator</a></p></section>
+<section aria-labelledby="dd-h"><h2 id="dd-h">%(name)s due diligence checklist</h2><ul>%(checks)s</ul></section>
+<section aria-labelledby="fq-h"><h2 id="fq-h">%(name)s acquisition FAQ</h2>%(faq)s</section>
+<section aria-labelledby="rf-h"><h2 id="rf-h">Free public sources</h2><ul>%(refs)s</ul><p class="muted">These links are provided for general information. Rules and terms change, so confirm current details with the source and a qualified professional.</p></section>
+<section aria-labelledby="rl-h"><h2 id="rl-h">Related calculators</h2><div class="cards">%(rel)s</div><p><a href="/">See all business acquisition calculators</a></p></section>''' % dict(
+        short=esc(i['short']), h1=esc(i['h1']), intro=esc(i['intro']), calc=calc_block({'industry': i['slug'], 'values': i['values']}),
+        lname=esc(i['name'].lower() if i['name'] not in ('SaaS', 'E-commerce', 'HVAC', 'SBA loan') else i['name']) + ' business' if i['slug'] not in ('seller-financing', 'sba-loan', 'accounting') else esc({'seller-financing': 'deal with seller financing', 'sba-loan': 'deal financed by an SBA-style loan', 'accounting': 'accounting practice'}[i['slug']]),
+        how=''.join('<p>%s</p>' % x for x in i['value_how']), drivers=''.join('<li>%s</li>' % esc(x) for x in i['drivers']), ex=ex, verdict=verdict,
+        name=esc(i['name']), checks=''.join('<li>%s</li>' % x for x in i['checks']), faq=''.join('<h3>%s</h3><p>%s</p>' % (esc(q), esc(a)) for q, a in i['faq']), refs=refs, rel=rel)
+    ld = [app_ld(i['h1'], i['desc'], path), crumbs([('Home', '/'), (i['short'], path)]), faq_ld(i['faq'])]
+    page(path, i['title'], i['desc'], body, ld, ('calc.js', 'common.js', 'app.js'))
+
+# ---------- Account, privacy, terms, 404 ----------
+acct = '''<h1>My deals</h1>
+<section id="acct-guest" hidden><p class="lede">Log in or create a free account to save and name deals, revisit them from any device, compare them side by side and opt in to Treasury rate alerts. No credit card.</p><div class="cta"><button type="button" class="btn big" data-auth="signup">Create free account</button><button type="button" class="btn big ghost" data-auth="login">Log in</button></div></section>
+<div id="acct-app"><div id="acct-main" hidden>
+<p class="muted">Signed in as <strong id="acct-email"></strong>. <a href="/#calculator">Analyze a new deal</a></p>
+<section id="import-box" class="callout" hidden>You have <strong id="import-n">0</strong> deal(s) saved only on this device. <button type="button" class="btn small" id="import-go">Move them to my account</button></section>
+<section aria-labelledby="sd-h"><h2 id="sd-h">Saved deals <span id="deal-count" class="muted small"></span></h2><div id="deal-list"></div><button type="button" class="btn ghost small" id="csv-all">Export all deals (CSV)</button></section>
+<section aria-labelledby="cp-h"><h2 id="cp-h">Compare deals</h2><div id="compare"></div></section>
+<section aria-labelledby="ra-h"><h2 id="ra-h">Free Treasury rate alerts</h2><p>Get an email when the 10-year Treasury yield moves by at least the amount you choose. Free, and you can switch it off any time.</p>
+<label class="inline"><input type="checkbox" id="al-on"> Email me when the 10-year yield changes</label>
+<label>Minimum move<select id="al-bps"><option value="5">5 basis points</option><option value="10">10 basis points</option><option value="25">25 basis points</option><option value="50">50 basis points</option></select></label>
+<button type="button" class="btn" id="al-save">Save alert preference</button> <span id="al-msg" class="muted" role="status"></span></section>
+<section aria-labelledby="st-h"><h2 id="st-h">Settings</h2><label>Name<input id="acct-name" maxlength="80" autocomplete="name"></label><button type="button" class="btn small" id="name-save">Save name</button> <span id="name-msg" class="muted" role="status"></span>
+<h3>Change password</h3><label>Current password<input id="pw-cur" type="password" autocomplete="current-password"></label><label>New password (8+ characters)<input id="pw-new" type="password" autocomplete="new-password" minlength="8"></label><button type="button" class="btn small" id="pw-save">Change password</button> <span id="pw-msg" class="muted" role="status"></span>
+<h3>Delete account</h3><p class="muted">Removes your account, saved deals and alert settings permanently.</p><button type="button" class="btn small danger" id="del-acct">Delete my account</button> <span id="del-msg" class="muted" role="status"></span></section>
+<section class="pro" aria-labelledby="pr-h"><h2 id="pr-h">Pro, coming soon</h2><p>Optional extras are being considered. Everything on this page stays free. Nothing to buy today.</p><button type="button" class="btn ghost" disabled>Pro: coming soon</button></section>
+</div></div>'''
+page('/account/', 'My deals | ' + NAME, 'Your saved business acquisition deals, comparison and free alert settings.', acct, None, ('calc.js', 'common.js', 'account.js'), noindex=True)
+
+page('/privacy/', 'Privacy | ' + NAME, 'How the Business Deal Analyzer handles your data: calculator inputs, optional free accounts, saved deals, alert preferences and cookies.', '''<h1>Privacy</h1>
+<p>Last updated December 8, 2026.</p>
+<h2>Using the calculators</h2><p>The calculators run in your browser. Numbers you type are not sent to us unless you choose to save a deal to your account. Deals saved without an account stay in your browser's local storage on that device until you delete them.</p>
+<h2>If you create a free account</h2><p>We store your email address, an optional name, a salted password hash (we never store your password), the deals you save (names, numbers, optional listing URL and notes) and your alert preferences. We use a single session cookie, strictly necessary to keep you logged in. We do not sell your data and do not use it for advertising. You can delete your account and all of its data at any time from the My deals page.</p>
+<h2>Rate alerts</h2><p>If you opt in to Treasury rate alerts, your email address and the minimum move you choose are used only for that alert. You can switch it off in My deals.</p>
+<h2>Analytics and advertising</h2><p>This version runs no advertising scripts and no third-party analytics. Hosting provider Cloudflare may collect routine access logs. This policy will be updated before advertising or analytics is enabled.</p>
+<h2>Contact</h2><p>Questions or requests: <a href="mailto:daniel@drvstaffing.com">daniel@drvstaffing.com</a>.</p><p><a href="/">Return to the analyzer</a></p>''')
+page('/terms/', 'Terms | ' + NAME, 'Terms of use for the free Business Deal Analyzer: educational estimates only, not financial, legal or tax advice, and no marketplace affiliation.', '''<h1>Terms of use</h1><p>Last updated December 8, 2026.</p>
+<p>The Business Deal Analyzer provides educational estimates based on numbers you enter. It is not financial, investment, legal or tax advice, and no result is a valuation, lender quote or recommendation. Verify every figure and consult qualified professionals before buying a business.</p>
+<p>The tool is provided free and as is, without warranties. We are not liable for decisions made using it. Do not upload content you do not have the right to use. We are not affiliated with BizBuySell, Flippa or any marketplace, and the tool does not scrape any listing site.</p>
+<p>You are responsible for keeping your account password secure. We may remove accounts that abuse the service. You can delete your account at any time from the My deals page.</p><p><a href="/">Return to the analyzer</a></p>''')
+(OUT / '404.html').write_text(head('Page not found | ' + NAME, 'Page not found.', '/404', None, True) + HEADER + '<main id="main"><h1>Page not found</h1><p><a href="/">Back to the analyzer</a></p></main>' + footer() + scripts('calc.js', 'common.js') + '</body></html>')
+
+# ---------- sitemap, robots, headers ----------
+urls = ['/'] + ['/%s/' % i['slug'] for i in INDUSTRIES] + ['/privacy/', '/terms/']
+lastmod = BUILD_DATE
+(OUT / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join('<url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n' % (BASE, u, lastmod) for u in urls) + '</urlset>\n')
+(OUT / 'robots.txt').write_text('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /account/\n\nSitemap: %s/sitemap.xml\n' % BASE)
+(OUT / '_headers').write_text('''/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+/api/*
+  Cache-Control: no-store
+/data/*
+  Cache-Control: public, max-age=300
+''')
+print('built', len(list(OUT.rglob('*.html'))), 'html pages; base', BASE)
