@@ -8,7 +8,42 @@
 <section id="calculator" aria-labelledby="calc-h"><h2 id="calc-h">1. Listing details</h2>
 <label>Listing URL (optional)<input id="url" type="url" placeholder="https://www.example.com/listing" autocomplete="off"></label><button type="button" class="btn ghost" id="open">Open original listing</button>
 <label>Paste listing text you have permission to use<textarea id="paste" rows="4" placeholder="Asking price: $250,000&#10;Annual revenue: $400,000&#10;Cash flow: $100,000"></textarea></label><button type="button" class="btn ghost" id="parse">Extract financial fields</button>
-<p id="status" role="status" class="muted">No automated marketplace scraping. Verify all imported figures.</p></section>
+<p id="status" role="status" class="muted">No automated marketplace scraping. Verify all imported figures.</p>
+<div id="link-help" class="link-help" role="region" aria-labelledby="link-help-h" hidden>
+<p class="link-help-h" id="link-help-h"><strong>That is a listing link. To fill in the numbers, paste the listing&#39;s text instead.</strong></p>
+<p>We never open or read listing sites for you. You copy what you see on the listing, and it stays in your browser.</p>
+<ol class="steps">
+<li><strong>Open the listing</strong> in a new tab (use the button below).</li>
+<li><strong>Select all the text</strong> on the listing page. Computer: press <kbd>Ctrl</kbd>+<kbd>A</kbd> (Windows) or <kbd>Cmd</kbd>+<kbd>A</kbd> (Mac). Phone: long-press on the page, then tap <strong>Select All</strong>.</li>
+<li><strong>Copy it.</strong> Computer: <kbd>Ctrl</kbd>+<kbd>C</kbd> or <kbd>Cmd</kbd>+<kbd>C</kbd>. Phone: tap <strong>Copy</strong>.</li>
+<li><strong>Come back here and paste</strong> into the <strong>Paste listing text</strong> box. The price, revenue and cash flow fill in automatically.</li>
+</ol>
+<div class="row"><a class="btn" id="prompt-open" href="#" target="_blank" rel="noopener noreferrer" hidden>Open listing</a><a class="btn ghost" href="#bookmark-setup">Or use the bookmark button</a></div>
+</div>
+<div id="bookmark-setup" class="bookmark-setup">
+<h3>One-tap import: the listing bookmark button</h3>
+<p>Save this button as a bookmark. Then, while you are looking at a listing in your own browser, tap the bookmark. It takes the text shown on that page and opens this analyzer with the text after the <code>#</code> in the address, so it never passes through our server. The fields fill in automatically.</p>
+<p class="row"><a class="btn bookmarklet" id="bookmarklet" draggable="true" href="#">Analyze this listing</a><button type="button" class="btn ghost" id="copy-bm">Copy button code</button></p>
+<p id="bm-msg" class="muted" role="status">Drag the button to your bookmarks bar, or follow the steps for your device.</p>
+<details><summary>Computer (Chrome, Edge, Firefox, Safari)</summary><ol>
+<li>Show the bookmarks bar (Chrome: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> on Windows, <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> on Mac).</li>
+<li>Drag <strong>Analyze this listing</strong> onto the bookmarks bar. If dragging does not work, right-click the bookmarks bar, choose Add page, name it, and paste the button code as the URL.</li>
+<li>Open a listing, then click <strong>Analyze this listing</strong> on the bookmarks bar.</li>
+</ol></details>
+<details><summary>iPhone or iPad (Safari)</summary><ol>
+<li>Tap <strong>Copy button code</strong> above.</li>
+<li>Tap the Share button, then <strong>Add Bookmark</strong>, and save it.</li>
+<li>Open your bookmarks, tap <strong>Edit</strong>, tap the new bookmark, and replace its web address with the copied code. Tap Done.</li>
+<li>Open a listing in Safari, open your bookmarks and tap <strong>Analyze this listing</strong>.</li>
+</ol></details>
+<details><summary>Android (Chrome)</summary><ol>
+<li>Tap <strong>Copy button code</strong> above.</li>
+<li>Bookmark this page (menu, then the star icon). Open menu, then <strong>Bookmarks</strong>, tap the three dots next to it, choose <strong>Edit</strong>, and replace the URL with the copied code. Save.</li>
+<li>Open a listing, tap the address bar, type <strong>Analyze</strong>, and tap the bookmark in the suggestions. Chrome for Android runs bookmark buttons from the address bar.</li>
+<li>If nothing happens, use the copy and paste steps above. They always work.</li>
+</ol></details>
+<p class="muted small">Some listing sites block bookmark buttons with their own security settings. If the button does nothing on a site, copy and paste the listing text instead.</p>
+</div></section>
 <section aria-labelledby="as-h"><h2 id="as-h">2. Acquisition assumptions</h2><div id="fields" class="grid"></div>
 <label for="basis">Earnings basis<select id="basis"><option>SDE / owner benefit</option><option>EBITDA</option><option>Net operating cash flow</option></select></label>
 <p class="muted">Enter annual earnings before acquisition debt and taxes. Avoid double-counting expenses already included. All amounts USD. <button type="button" class="linkbtn" id="reset">Reset to example numbers</button></p></section>

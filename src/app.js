@@ -38,29 +38,109 @@
   }
   $('fields').addEventListener('input', calc);
 
-  // Listing helper: opens the original listing, parses text the user pastes. No scraping.
-  var URL_NOTE = 'We can\'t read listing links automatically. Open the listing and paste its text (asking price, cash flow/SDE, revenue) here, or type the numbers below.';
+  // Listing helper: opens the original listing, parses text the user pastes or sends with the bookmark button. No scraping, no fetching.
+  var URL_NOTE = 'We can\'t read listing links automatically. Follow the steps below: open the listing, select all, copy, and paste its text here.';
   var I = window.DealImport;
   var say = function (t) { $('status').textContent = t; };
+  var money = function (n) { return '$' + Number(n).toLocaleString('en-US'); };
+  function httpUrl(raw) {
+    raw = String(raw || '').trim();
+    try { var u = new URL(/^www\./i.test(raw) ? 'https://' + raw : raw); return ['https:', 'http:'].indexOf(u.protocol) < 0 ? '' : u.href; } catch (e) { return ''; }
+  }
+  // Clear step-by-step prompt shown when the paste box or the URL box holds only a link.
+  function showLinkHelp(linkText) {
+    var box = $('link-help'); if (!box) return;
+    var u = httpUrl(linkText) || httpUrl($('url').value) || httpUrl(I.classify($('paste').value).urls[0]);
+    var a = $('prompt-open');
+    if (u) { a.href = u; a.hidden = false; } else { a.hidden = true; a.removeAttribute('href'); }
+    box.hidden = false;
+  }
+  function hideLinkHelp() { var box = $('link-help'); if (box) box.hidden = true; }
+  function rememberLink(txt) {
+    var c = I.classify(txt);
+    if (c.urls.length && $('url').type === 'url' && !$('url').value) { var u = httpUrl(c.urls[0]); if (u) $('url').value = u; }
+  }
+  function linkNote() { say(URL_NOTE); showLinkHelp(''); }
   function doImport(txt, fromUrlBox) {
     var c = I.classify(txt);
-    if (c.isUrlOnly) { say(URL_NOTE); return; }           // a link: change nothing in the calculator
-    if (!String(txt || '').trim()) { say('Paste listing text first (asking price, cash flow/SDE, revenue), or type the numbers below.'); return; }
-    var found = I.extract(c.urls.length ? c.rest : txt), names = [], labels = { price: 'purchase price', revenue: 'revenue', earnings: 'earnings / cash flow' };
-    ['price', 'revenue', 'earnings'].forEach(function (k) { if (found[k] != null) { $(k).value = found[k]; names.push(labels[k]); } });
-    if (c.urls.length === 1 && !fromUrlBox && !$('url').value) $('url').value = c.urls[0];
-    if (names.length) say('Imported: ' + names.join(', ') + '. Verify amounts, annual periods and earnings basis; unmatched fields remain unchanged.' + (c.urls.length ? ' (Numbers inside the link were ignored.)' : ''));
-    else say(c.urls.length ? URL_NOTE : 'No labeled numbers found. Include labels such as "Asking price", "Revenue" and "Cash flow" before the amounts, or type the numbers below.');
+    if (c.isUrlOnly) { rememberLink(txt); linkNote(); showLinkHelp(c.urls[0]); return false; }   // a link: change nothing in the calculator
+    if (!String(txt || '').trim()) { hideLinkHelp(); say('Paste listing text first (asking price, cash flow/SDE, revenue), or type the numbers below.'); return false; }
+    hideLinkHelp();
+    var src = c.urls.length ? c.rest : txt;
+    var found = I.extract(src), det = I.extractDetailed ? I.extractDetailed(src) : found, names = [];
+    var labels = { price: 'purchase price', revenue: 'revenue', earnings: 'earnings / cash flow', multiple: 'earnings multiple' };
+    ['price', 'revenue', 'earnings', 'multiple'].forEach(function (k) { if (found[k] != null && $(k)) { $(k).value = found[k]; names.push(labels[k]); } });
+    if (c.urls.length === 1 && !fromUrlBox && !$('url').value) { var u = httpUrl(c.urls[0]); if (u) $('url').value = u; }
+    var extras = [];
+    if (found.ffe != null) extras.push('FF&E ' + money(found.ffe));
+    if (found.inventory != null) extras.push('inventory ' + money(found.inventory));
+    if (found.established != null) extras.push('established ' + found.established);
+    if (found.employees != null) extras.push('employees ' + found.employees);
+    if (names.length) {
+      say('Imported: ' + names.join(', ') + '.' + (extras.length ? ' Also on the listing: ' + extras.join(', ') + '.' : '')
+        + ((det.notes && det.notes.length) ? ' ' + det.notes.join(' ') : '')
+        + ' Verify amounts, annual periods and earnings basis; unmatched fields remain unchanged.' + (c.urls.length ? ' (Numbers inside the link were ignored.)' : ''));
+    } else {
+      if (c.urls.length) showLinkHelp(c.urls[0]);
+      say(c.urls.length ? URL_NOTE : 'No labeled numbers found. Include labels such as "Asking price", "Revenue" and "Cash flow" before the amounts, or type the numbers below.');
+    }
     calc();
+    return names.length > 0;
   }
   $('open').onclick = function () {
     var raw = $('url').value.trim();
     if (raw && !I.looksLikeUrl(raw)) { doImport(raw, true); return; }
-    try { var u = new URL(/^www\./i.test(raw) ? 'https://' + raw : raw); if (['https:', 'http:'].indexOf(u.protocol) < 0) throw 0; window.open(u.href, '_blank', 'noopener,noreferrer'); }
-    catch (e) { say('Enter a valid HTTP(S) URL, or paste listing text.'); }
+    var u = httpUrl(raw);
+    if (u) window.open(u, '_blank', 'noopener,noreferrer'); else say('Enter a valid HTTP(S) URL, or paste listing text.');
   };
   $('parse').onclick = function () { doImport($('paste').value, false); };
-  $('paste').addEventListener('input', function () { if (I.looksLikeUrl($('paste').value)) say(URL_NOTE); });
+  // Pasting listing text fills the fields right away; pasting only a link shows the step-by-step prompt.
+  function checkBox(el) {
+    var v = el.value;
+    if (I.looksLikeUrl(v)) { rememberLink(v); linkNote(); showLinkHelp(I.classify(v).urls[0]); return; }
+    if (el.id === 'paste' && String(v).trim()) { doImport(v, false); return; }
+    hideLinkHelp();
+  }
+  ['paste', 'url'].forEach(function (id) {
+    var el = $(id); if (!el) return;
+    el.addEventListener('paste', function () { setTimeout(function () { checkBox(el); }, 0); });
+    el.addEventListener('input', function () {
+      if (I.looksLikeUrl(el.value)) { rememberLink(el.value); linkNote(); showLinkHelp(I.classify(el.value).urls[0]); }
+      else if (!I.looksLikeUrl($('paste').value) && !I.looksLikeUrl($('url').value)) hideLinkHelp();
+    });
+  });
+
+  // Bookmark-button import: #import=<encoded listing text>[&src=<encoded listing url>]. The fragment never reaches our server.
+  function importFromHash() {
+    var got = I.parseImportHash ? I.parseImportHash(location.hash) : null;
+    if (!got) return false;
+    try { history.replaceState(null, '', location.pathname + location.search + '#calculator'); } catch (e) { }
+    if (got.src) { var su = httpUrl(got.src); if (su) $('url').value = su; }   // the page the bookmark button was tapped on
+    $('paste').value = got.text;
+    var ok = doImport(got.text, false);
+    if (ok) say('Bookmark button: ' + $('status').textContent);
+    var sec = $('calculator'); if (sec) sec.scrollIntoView({ block: 'start' });
+    return true;
+  }
+  window.addEventListener('hashchange', importFromHash);
+
+  // Bookmark button setup: the draggable link carries the javascript: code; clicking it here only explains what to do.
+  (function () {
+    var bm = $('bookmarklet'); if (!bm || !I.bookmarkletSource) return;
+    var code = I.bookmarkletSource(location.origin + '/');
+    bm.setAttribute('href', code);
+    bm.addEventListener('click', function (e) { e.preventDefault(); $('bm-msg').textContent = 'Drag this button to your bookmarks bar, or use "Copy button code" and follow the steps for your device below.'; });
+    var cp = $('copy-bm');
+    if (cp) cp.onclick = function () {
+      var done = function () { $('bm-msg').textContent = 'Button code copied. Now follow the steps for your device below.'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, fallback); else fallback();
+      function fallback() {
+        var t = document.createElement('textarea'); t.value = code; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select(); var okc = false; try { okc = document.execCommand('copy'); } catch (e) { } t.remove();
+        if (okc) done(); else $('bm-msg').textContent = 'Copy did not work in this browser. Press and hold the button, or drag it to your bookmarks bar.';
+      }
+    };
+  })();
 
   // A link dropped into a number field: keep the previous number and explain, so the calculator never goes blank.
   var NUM_NOTE = 'That field takes numbers only, so nothing was changed.';
@@ -70,11 +150,11 @@
     var el = $(s[0]), rejectRun = false, rejected = '';
     el.addEventListener('paste', function (ev) {
       var t = (ev.clipboardData || window.clipboardData); t = t ? t.getData('text') : '';
-      if (t && !/^\s*[-+]?[\d\s,.$]+\s*$/.test(t)) { ev.preventDefault(); if (I.isUrl(t)) { if (!$('paste').value) $('paste').value = t.trim(); say(URL_NOTE); } else say(NUM_NOTE); }
+      if (t && !/^\s*[-+]?[\d\s,.$]+\s*$/.test(t)) { ev.preventDefault(); if (I.isUrl(t)) { if (!$('paste').value) $('paste').value = t.trim(); linkNote(); } else say(NUM_NOTE); }
     });
     el.addEventListener('drop', function (ev) {
       var t = ev.dataTransfer ? ev.dataTransfer.getData('text') : '';
-      if (t && !/^\s*[-+]?[\d\s,.$]+\s*$/.test(t)) { ev.preventDefault(); say(I.isUrl(t) ? URL_NOTE : NUM_NOTE); }
+      if (t && !/^\s*[-+]?[\d\s,.$]+\s*$/.test(t)) { ev.preventDefault(); I.isUrl(t) ? linkNote() : say(NUM_NOTE); }
     });
     el.addEventListener('beforeinput', function (ev) {
       var d = ev.data;
@@ -84,12 +164,12 @@
       if (numeric || sign) { rejectRun = false; rejected = ''; return; }   // digits, decimal point, separators and a minus sign
       ev.preventDefault(); rejectRun = true; rejected += d;
       if (I.isUrl(rejected) && !$('paste').value) $('paste').value = rejected.trim();
-      say(I.isUrl(rejected) ? URL_NOTE : NUM_NOTE);
+      I.isUrl(rejected) ? linkNote() : say(NUM_NOTE);
     });
     el.addEventListener('blur', function () { rejectRun = false; rejected = ''; if (el.value.trim() === '' || el.value.trim() === '-') { el.value = lastGood[s[0]]; calc(); } });
     el.addEventListener('input', function () {
       var v = el.value, c = v.replace(/[\s,$]/g, '');
-      if (I.isUrl(v)) { if (!$('paste').value) $('paste').value = v.trim(); el.value = lastGood[s[0]]; say(URL_NOTE); calc(); return; }
+      if (I.isUrl(v)) { if (!$('paste').value) $('paste').value = v.trim(); el.value = lastGood[s[0]]; linkNote(); calc(); return; }
       if (c !== '' && c !== '-' && c !== '+' && !/^[-+]?(\d+\.?\d*|\.\d+)$/.test(c)) { el.value = lastGood[s[0]]; say(NUM_NOTE); calc(); return; }
       if (c !== v) el.value = c;
     });
@@ -163,4 +243,5 @@
   try { var pend = sessionStorage.getItem('bda_load'); if (pend) { sessionStorage.removeItem('bda_load'); loadDeal(JSON.parse(pend)); } } catch (e) { }
   window.BDA.getModel = function () { return last; };
   calc(); renderSaved();
+  importFromHash();
 })();

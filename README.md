@@ -26,3 +26,7 @@ Not active. `#ad-slot` is hidden and no ad script or ads.txt exists. To enable l
 ## Notes on the original README
 The original handoff pointed at a Fiscal Data endpoint (`daily_treasury_yield_curve_rates`) that returns 404. The working free source is the Treasury's daily yield curve XML feed on home.treasury.gov, used by `tools/update_rates.py`.
 Listing import is paste-only. No scraping of BizBuySell, Flippa or any listing site.
+
+Listing links: if the paste box or the Listing URL box gets only a link, a step-by-step prompt explains how to copy the listing text (open the listing, select all, copy, paste) and offers an "Open listing" button. Pasting listing text fills the fields right away.
+Bookmark button: visitors save the "Analyze this listing" button as a bookmark. Tapped on a listing in their own browser, it reads `document.body.innerText` (capped at 30,000 characters) and opens the analyzer at `/#import=<encoded text>&src=<encoded listing url>`. URL fragments are not sent to the server. The analyzer fills the paste box, runs the extractor and recalculates. The extractor understands BizBuySell-style labels (Asking Price, Cash Flow (SDE), Gross Revenue, EBITDA, FF&E, Inventory, Established, Employees) and Flippa-style labels (asking price, monthly profit/revenue, profit multiple; monthly figures are annualized).
+Tests: `node tests/import.test.mjs`, `python3 tests/url_paste_e2e.py <url>`.
