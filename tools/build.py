@@ -209,6 +209,7 @@ urls = ['/'] + ['/%s/' % i['slug'] for i in INDUSTRIES] + ['/privacy/', '/terms/
 lastmod = BUILD_DATE
 (OUT / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join('<url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n' % (BASE, u, lastmod) for u in urls) + '</urlset>\n')
 (OUT / 'robots.txt').write_text('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /account/\n\nSitemap: %s/sitemap.xml\n' % BASE)
+(OUT / '_routes.json').write_text('{"version":1,"include":["/","/api/*"],"exclude":[]}')  # Functions: old-address 301 on / and the API only
 (OUT / '_headers').write_text('''/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
