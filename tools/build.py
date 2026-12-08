@@ -14,7 +14,7 @@ BUILD_DATE = (ROOT / 'data' / 'rates.json').exists() and json.loads((ROOT / 'dat
 
 if OUT.exists(): shutil.rmtree(OUT)
 OUT.mkdir()
-for f in ['style.css', 'calc.js', 'common.js', 'app.js', 'account.js']: shutil.copy(ROOT / 'src' / f, OUT / f)
+for f in ['style.css', 'calc.js', 'import.js', 'common.js', 'app.js', 'account.js']: shutil.copy(ROOT / 'src' / f, OUT / f)
 (OUT / 'data').mkdir()
 if (ROOT / 'data' / 'rates.json').exists(): shutil.copy(ROOT / 'data' / 'rates.json', OUT / 'data' / 'rates.json')
 if (ROOT / 'src' / 'og.png').exists(): shutil.copy(ROOT / 'src' / 'og.png', OUT / 'og.png')
@@ -71,7 +71,7 @@ def calc_block(preset):
 <p class="muted">Economic context is not a private-business valuation benchmark or a lender quote.</p></section>
 <aside id="ad-slot" hidden aria-label="Advertisement"></aside>''' % p
 
-def page(path, title, desc, body, ld=None, js=('calc.js', 'common.js'), noindex=False):
+def page(path, title, desc, body, ld=None, js=('calc.js', 'import.js', 'common.js'), noindex=False):
     d = OUT / path.strip('/'); d.mkdir(parents=True, exist_ok=True)
     out = head(title, desc, path, ld, noindex) + HEADER + '<main id="main">' + body + '</main>' + footer() + scripts(*js) + '</body></html>'
     (d / 'index.html' if path != '/' else OUT / 'index.html').write_text(out)
@@ -100,7 +100,7 @@ home_body = '''<section class="hero"><h1>Know the numbers before you buy a busin
 <section aria-labelledby="faq-h"><h2 id="faq-h">Frequently asked questions</h2>''' + ''.join('<h3>%s</h3><p>%s</p>' % (esc(q), esc(a)) for q, a in HOME_FAQ) + '</section>'
 page('/', 'Business Acquisition Deal Analyzer | Free ROI, DSCR and Seller Financing Calculator',
      'Free business acquisition calculator. Model price, bank and seller financing, cash flow after debt, DSCR and payback, then save and compare deals with a free account.',
-     home_body, [app_ld('Business Acquisition Deal Analyzer', 'Free business acquisition deal calculator with saved deals and comparison.', '/'), faq_ld(HOME_FAQ)], ('calc.js', 'common.js', 'app.js'))
+     home_body, [app_ld('Business Acquisition Deal Analyzer', 'Free business acquisition deal calculator with saved deals and comparison.', '/'), faq_ld(HOME_FAQ)], ('calc.js', 'import.js', 'common.js', 'app.js'))
 
 # ---------- Industry pages ----------
 for i in INDUSTRIES:
@@ -135,7 +135,7 @@ for i in INDUSTRIES:
         how=''.join('<p>%s</p>' % x for x in i['value_how']), drivers=''.join('<li>%s</li>' % esc(x) for x in i['drivers']), ex=ex, verdict=verdict,
         name=esc(i['name']), checks=''.join('<li>%s</li>' % x for x in i['checks']), faq=''.join('<h3>%s</h3><p>%s</p>' % (esc(q), esc(a)) for q, a in i['faq']), refs=refs, rel=rel)
     ld = [app_ld(i['h1'], i['desc'], path), crumbs([('Home', '/'), (i['short'], path)]), faq_ld(i['faq'])]
-    page(path, i['title'], i['desc'], body, ld, ('calc.js', 'common.js', 'app.js'))
+    page(path, i['title'], i['desc'], body, ld, ('calc.js', 'import.js', 'common.js', 'app.js'))
 
 # ---------- Account, privacy, terms, 404 ----------
 acct = '''<h1>My deals</h1>

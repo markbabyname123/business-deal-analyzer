@@ -12,11 +12,11 @@
 
   SPECS.forEach(function (s) {
     var l = document.createElement('label'); l.setAttribute('for', s[0]); l.textContent = s[1];
-    var i = document.createElement('input'); i.type = 'number'; i.step = 'any'; i.id = s[0]; i.inputMode = 'decimal'; i.value = defaults[s[0]];
+    var i = document.createElement('input'); i.type = 'text'; i.id = s[0]; i.inputMode = 'decimal'; i.value = defaults[s[0]];
     l.append(i); $('fields').append(l);
   });
-  var read = function () { var o = {}; SPECS.forEach(function (s) { o[s[0]] = $(s[0]).value === '' ? NaN : Number($(s[0]).value); }); return o; };
-  var setVals = function (v) { SPECS.forEach(function (s) { if (v[s[0]] != null) $(s[0]).value = v[s[0]]; }); };
+  var read = function () { var o = {}; SPECS.forEach(function (s) { var raw = String($(s[0]).value).replace(/[\s,$]/g, ''); o[s[0]] = raw === '' ? NaN : Number(raw); }); return o; };
+  var setVals = function (v) { SPECS.forEach(function (s) { if (v[s[0]] != null) $(s[0]).value = v[s[0]]; }); SPECS.forEach(function (s) { if (typeof lastGood !== 'undefined') lastGood[s[0]] = $(s[0]).value; }); };
 
   function tr(cells, th) { var r = document.createElement('tr'); cells.forEach(function (c) { var td = document.createElement(th ? 'th' : 'td'); td.textContent = c; r.append(td); }); return r; }
 
@@ -39,18 +39,62 @@
   $('fields').addEventListener('input', calc);
 
   // Listing helper: opens the original listing, parses text the user pastes. No scraping.
+  var URL_NOTE = 'We can\'t read listing links automatically. Open the listing and paste its text (asking price, cash flow/SDE, revenue) here, or type the numbers below.';
+  var I = window.DealImport;
+  var say = function (t) { $('status').textContent = t; };
+  function doImport(txt, fromUrlBox) {
+    var c = I.classify(txt);
+    if (c.isUrlOnly) { say(URL_NOTE); return; }           // a link: change nothing in the calculator
+    if (!String(txt || '').trim()) { say('Paste listing text first (asking price, cash flow/SDE, revenue), or type the numbers below.'); return; }
+    var found = I.extract(c.urls.length ? c.rest : txt), names = [], labels = { price: 'purchase price', revenue: 'revenue', earnings: 'earnings / cash flow' };
+    ['price', 'revenue', 'earnings'].forEach(function (k) { if (found[k] != null) { $(k).value = found[k]; names.push(labels[k]); } });
+    if (c.urls.length === 1 && !fromUrlBox && !$('url').value) $('url').value = c.urls[0];
+    if (names.length) say('Imported: ' + names.join(', ') + '. Verify amounts, annual periods and earnings basis; unmatched fields remain unchanged.' + (c.urls.length ? ' (Numbers inside the link were ignored.)' : ''));
+    else say(c.urls.length ? URL_NOTE : 'No labeled numbers found. Include labels such as "Asking price", "Revenue" and "Cash flow" before the amounts, or type the numbers below.');
+    calc();
+  }
   $('open').onclick = function () {
-    try { var u = new URL($('url').value); if (['https:', 'http:'].indexOf(u.protocol) < 0) throw 0; window.open(u.href, '_blank', 'noopener,noreferrer'); }
-    catch (e) { $('status').textContent = 'Enter a valid HTTP(S) URL.'; }
+    var raw = $('url').value.trim();
+    if (raw && !I.looksLikeUrl(raw)) { doImport(raw, true); return; }
+    try { var u = new URL(/^www\./i.test(raw) ? 'https://' + raw : raw); if (['https:', 'http:'].indexOf(u.protocol) < 0) throw 0; window.open(u.href, '_blank', 'noopener,noreferrer'); }
+    catch (e) { say('Enter a valid HTTP(S) URL, or paste listing text.'); }
   };
-  $('parse').onclick = function () {
-    var count = 0, txt = $('paste').value;
-    [['price', 'asking price|purchase price'], ['revenue', 'annual revenue|gross revenue|revenue'], ['earnings', 'cash flow|annual profit|net profit|SDE|EBITDA']].forEach(function (p) {
-      var m = txt.match(new RegExp('(?:' + p[1] + ')\\s*[:=]?\\s*\\$?([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*([kKmM])?\\b', 'i'));
-      if (m) { var mult = m[2] ? (m[2].toLowerCase() === 'k' ? 1000 : 1000000) : 1; $(p[0]).value = Number(m[1].replace(/,/g, '')) * mult; count++; }
+  $('parse').onclick = function () { doImport($('paste').value, false); };
+  $('paste').addEventListener('input', function () { if (I.looksLikeUrl($('paste').value)) say(URL_NOTE); });
+
+  // A link dropped into a number field: keep the previous number and explain, so the calculator never goes blank.
+  var NUM_NOTE = 'That field takes numbers only, so nothing was changed.';
+  var lastGood = {};
+  SPECS.forEach(function (s) { lastGood[s[0]] = $(s[0]).value; });
+  SPECS.forEach(function (s) {
+    var el = $(s[0]), rejectRun = false, rejected = '';
+    el.addEventListener('paste', function (ev) {
+      var t = (ev.clipboardData || window.clipboardData); t = t ? t.getData('text') : '';
+      if (t && !/^\s*[-+]?[\d\s,.$]+\s*$/.test(t)) { ev.preventDefault(); if (I.isUrl(t)) { if (!$('paste').value) $('paste').value = t.trim(); say(URL_NOTE); } else say(NUM_NOTE); }
     });
-    $('status').textContent = 'Extracted ' + count + ' fields. Verify amounts, annual periods and earnings basis; unmatched fields remain unchanged.'; calc();
-  };
+    el.addEventListener('drop', function (ev) {
+      var t = ev.dataTransfer ? ev.dataTransfer.getData('text') : '';
+      if (t && !/^\s*[-+]?[\d\s,.$]+\s*$/.test(t)) { ev.preventDefault(); say(I.isUrl(t) ? URL_NOTE : NUM_NOTE); }
+    });
+    el.addEventListener('beforeinput', function (ev) {
+      var d = ev.data;
+      if (!d || ev.inputType.indexOf('delete') === 0) return;
+      var numeric = /^[\d\s,.$]+$/.test(d), sign = /^[-+]$/.test(d);
+      if (rejectRun && (/^[\d.$,]$/.test(d) || (sign && rejected !== ''))) { ev.preventDefault(); rejected += d; return; }   // digits/dots that are part of a link or word being typed
+      if (numeric || sign) { rejectRun = false; rejected = ''; return; }   // digits, decimal point, separators and a minus sign
+      ev.preventDefault(); rejectRun = true; rejected += d;
+      if (I.isUrl(rejected) && !$('paste').value) $('paste').value = rejected.trim();
+      say(I.isUrl(rejected) ? URL_NOTE : NUM_NOTE);
+    });
+    el.addEventListener('blur', function () { rejectRun = false; rejected = ''; if (el.value.trim() === '' || el.value.trim() === '-') { el.value = lastGood[s[0]]; calc(); } });
+    el.addEventListener('input', function () {
+      var v = el.value, c = v.replace(/[\s,$]/g, '');
+      if (I.isUrl(v)) { if (!$('paste').value) $('paste').value = v.trim(); el.value = lastGood[s[0]]; say(URL_NOTE); calc(); return; }
+      if (c !== '' && c !== '-' && c !== '+' && !/^[-+]?(\d+\.?\d*|\.\d+)$/.test(c)) { el.value = lastGood[s[0]]; say(NUM_NOTE); calc(); return; }
+      if (c !== v) el.value = c;
+    });
+    el.addEventListener('change', function () { if (el.value.trim() !== '') lastGood[s[0]] = el.value; });
+  });
 
   // ---- Saved deals (cloud when logged in, otherwise this browser only) ----
   var cloud = [];

@@ -1,0 +1,22 @@
+// Listing import unit tests: links are detected and never read for numbers; listing text is parsed.
+import { createRequire } from 'module';
+const I = createRequire(import.meta.url)('../src/import.js');
+let pass = 0, fail = 0;
+const eq = (a, b, label) => { if (JSON.stringify(a) === JSON.stringify(b)) pass++; else { fail++; console.log('FAIL', label, JSON.stringify(a), JSON.stringify(b)); } };
+const U = 'https://www.bizbuysell.com/business-opportunity/laundromat-for-sale/123456/';
+eq(I.classify(U).isUrlOnly, true, 'plain listing url is url-only');
+eq(I.classify('www.bizbuysell.com/x/1').isUrlOnly, true, 'www url');
+eq(I.classify('  ' + U + '  \n').isUrlOnly, true, 'url with whitespace');
+eq(I.classify('Asking price $250,000 ' + U).isUrlOnly, false, 'text plus url is not url-only');
+eq(I.extract(U), {}, 'no numbers from a url');
+eq(I.extract('https://www.bizbuysell.com/x/?revenue=5&bh=$1,234'), {}, 'no numbers from url query');
+eq(I.extract('https://www.bizbuysell.com/laundromat-cash-flow-150000/2400115/'), {}, 'no numbers from url slug');
+eq(I.extract('Asking price $250,000 https://x.com/?revenue=9'), { price: 250000 }, 'url ignored, text used');
+eq(I.extract('Asking Price: $250k\nGross Sales: $400,000\nSDE: $110,000'), { price: 250000, revenue: 400000, earnings: 110000 }, 'labels, k suffix, next fields');
+eq(I.extract('Asking Price:\n$250,000'), { price: 250000 }, 'amount on next line');
+eq(I.extract('Asking Price: $1.2M'), { price: 1200000 }, 'M suffix');
+eq(I.extract('Cash Flow: $98,500\nAnnual Revenue $410K'), { revenue: 410000, earnings: 98500 }, 'cash flow / annual revenue');
+eq(I.extract('Price: 300000\nRevenue: 500000\nEBITDA: 90,000'), { price: 300000, revenue: 500000, earnings: 90000 }, 'colon separators without $');
+eq(I.extract('Our revenue grew last year. Sales 3 stores'), {}, 'no false positives from prose');
+eq(I.extract(''), {}, 'empty');
+console.log(`import tests: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
