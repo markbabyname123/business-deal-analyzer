@@ -84,7 +84,7 @@
   };
   $('al-save').onclick = function () {
     window.BDA.api('POST', 'alerts', { rate_alerts: $('al-on').checked, threshold_bps: Number($('al-bps').value) }).then(function (j) {
-      window.BDA.alerts = j.alerts; msg('al-msg', j.alerts.rate_alerts ? 'Saved. You are opted in to the free rate-change alert (' + j.alerts.threshold_bps + ' bps).' : 'Saved. Rate alerts are off.');
+      window.BDA.alerts = j.alerts; msg('al-msg', j.alerts.rate_alerts ? 'Saved. You are opted in to the free rate-change alert (' + j.alerts.threshold_bps + ' bps). Emails start once alert sending is switched on.' : 'Saved. Rate alerts are off.');
     }).catch(function (e) { msg('al-msg', e.message, 1); });
   };
   $('name-save').onclick = function () { window.BDA.api('PUT', 'account', { name: $('acct-name').value }).then(function () { msg('name-msg', 'Saved.'); }).catch(function (e) { msg('name-msg', e.message, 1); }); };

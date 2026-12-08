@@ -145,7 +145,7 @@ acct = '''<h1>My deals</h1>
 <section id="import-box" class="callout" hidden>You have <strong id="import-n">0</strong> deal(s) saved only on this device. <button type="button" class="btn small" id="import-go">Move them to my account</button></section>
 <section aria-labelledby="sd-h"><h2 id="sd-h">Saved deals <span id="deal-count" class="muted small"></span></h2><div id="deal-list"></div><button type="button" class="btn ghost small" id="csv-all">Export all deals (CSV)</button></section>
 <section aria-labelledby="cp-h"><h2 id="cp-h">Compare deals</h2><div id="compare"></div></section>
-<section aria-labelledby="ra-h"><h2 id="ra-h">Free Treasury rate alerts</h2><p>Get an email when the 10-year Treasury yield moves by at least the amount you choose. Free, and you can switch it off any time.</p>
+<section aria-labelledby="ra-h"><h2 id="ra-h">Free Treasury rate alerts</h2><p>Get an email when the 10-year Treasury yield moves by at least the amount you choose. Free, and you can switch it off any time. <strong>Status:</strong> your preference is saved now; the alert emails themselves are being switched on, and nothing is sent until then.</p>
 <label class="inline"><input type="checkbox" id="al-on"> Email me when the 10-year yield changes</label>
 <label>Minimum move<select id="al-bps"><option value="5">5 basis points</option><option value="10">10 basis points</option><option value="25">25 basis points</option><option value="50">50 basis points</option></select></label>
 <button type="button" class="btn" id="al-save">Save alert preference</button> <span id="al-msg" class="muted" role="status"></span></section>

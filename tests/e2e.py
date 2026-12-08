@@ -13,9 +13,13 @@ def ok(c, label, extra=''):
 rnd = ''.join(random.choices(string.ascii_lowercase, k=8))
 EMAIL = f'e2e-{rnd}@example.com'; EMAIL2 = f'e2e2-{rnd}@example.com'; PW = 'Test-pass-123!'
 
+UA = 'Mozilla/5.0 (X11; Linux x86_64) e2e-test'
+def get(path):
+    return urllib.request.urlopen(urllib.request.Request(BASE + path, headers={'user-agent': UA}))
 def http(method, path, body=None, cookie=None, origin=None):
     req = urllib.request.Request(BASE + path, method=method, data=json.dumps(body).encode() if body is not None else None)
     if body is not None: req.add_header('content-type', 'application/json')
+    req.add_header('user-agent', UA)
     if cookie: req.add_header('cookie', cookie)
     if origin: req.add_header('origin', origin)
     try:
@@ -145,9 +149,9 @@ with sync_playwright() as p:
     s, j, _ = http('POST', '/api/login', {'email': EMAIL, 'password': PW}); ok(s == 401, 'deleted account cannot log in', s)
     # ---- 8. static files ----
     for f, must in [('/robots.txt', 'Sitemap: ' + CFGBASE), ('/sitemap.xml', CFGBASE + '/hvac/')]:
-        t = urllib.request.urlopen(BASE + f).read().decode(); ok(must in t, f + ' content')
-    sm = urllib.request.urlopen(BASE + '/sitemap.xml').read().decode(); ok(sm.count('<loc>') == 15, 'sitemap has 15 urls', sm.count('<loc>'))
-    try: urllib.request.urlopen(BASE + '/ads.txt'); ok(False, 'ads.txt must not exist (ads inactive)')
+        t = get(f).read().decode(); ok(must in t, f + ' content')
+    sm = get('/sitemap.xml').read().decode(); ok(sm.count('<loc>') == 15, 'sitemap has 15 urls', sm.count('<loc>'))
+    try: get('/ads.txt'); ok(False, 'ads.txt must not exist (ads inactive)')
     except urllib.error.HTTPError as e: ok(e.code == 404, 'no ads.txt')
     # CSP check: a context WITHOUT csp bypass must run the app with no violations
     c2 = b.new_context(viewport={'width': 1200, 'height': 900}); p2 = c2.new_page(); cerr = []
