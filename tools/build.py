@@ -14,7 +14,8 @@ BUILD_DATE = (ROOT / 'data' / 'rates.json').exists() and json.loads((ROOT / 'dat
 
 if OUT.exists(): shutil.rmtree(OUT)
 OUT.mkdir()
-for f in ['style.css', 'calc.js', 'import.js', 'common.js', 'app.js', 'account.js']: shutil.copy(ROOT / 'src' / f, OUT / f)
+for f in ['style.css', 'calc.js', 'import.js', 'shot.js', 'common.js', 'app.js', 'account.js']: shutil.copy(ROOT / 'src' / f, OUT / f)
+shutil.copytree(ROOT / 'src' / 'ocr', OUT / 'ocr')   # self-hosted open-source OCR (Tesseract.js): runs in the visitor's browser, no third party
 (OUT / 'data').mkdir()
 if (ROOT / 'data' / 'rates.json').exists(): shutil.copy(ROOT / 'data' / 'rates.json', OUT / 'data' / 'rates.json')
 if (ROOT / 'src' / 'og.png').exists(): shutil.copy(ROOT / 'src' / 'og.png', OUT / 'og.png')
@@ -49,10 +50,26 @@ def scripts(*names): return ''.join('<script src="/%s" defer></script>' % n for 
 def calc_block(preset):
     p = json.dumps(preset, separators=(',', ':')).replace('</', '<\\/')
     return '''<script type="application/json" id="preset">%s</script>
-<section id="calculator" aria-labelledby="calc-h"><h2 id="calc-h">1. Listing details</h2>
-<label>Listing URL (optional)<input id="url" type="url" placeholder="https://www.example.com/listing" autocomplete="off"></label><button type="button" class="btn ghost" id="open">Open original listing</button>
-<label>Paste listing text you have permission to use<textarea id="paste" rows="4" placeholder="Asking price: $250,000&#10;Annual revenue: $400,000&#10;Cash flow: $100,000"></textarea></label><button type="button" class="btn ghost" id="parse">Extract financial fields</button>
-<p id="status" role="status" class="muted">No automated marketplace scraping. Verify all imported figures.</p>
+<section id="calculator" aria-labelledby="calc-h"><h2 id="calc-h">1. Add your deal: pick the easiest way</h2>
+<p class="muted">Choose one. Each fills the same boxes in step 2, and the results update as you go. Your screenshot, text and numbers stay in your browser.</p>
+<div class="methods" role="tablist" aria-label="How do you want to add the deal?">
+<button type="button" role="tab" class="method" id="tab-shot" aria-controls="panel-shot" aria-selected="true"><strong>Screenshot</strong><span>Drop, paste or take a photo of the listing</span></button>
+<button type="button" role="tab" class="method" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1"><strong>Paste text</strong><span>Copy the listing text and paste it in</span></button>
+<button type="button" role="tab" class="method" id="tab-type" aria-controls="panel-type" aria-selected="false" tabindex="-1"><strong>Type numbers</strong><span>Just three boxes. Nothing to upload</span></button>
+</div>
+<div id="panel-shot" class="panel" role="tabpanel" aria-labelledby="tab-shot">
+<div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop, paste or choose a screenshot of the listing">
+<strong class="drop-h">Drop or paste a screenshot of the listing</strong>
+<span class="drop-sub">Drag an image here, or press <kbd>Ctrl</kbd>+<kbd>V</kbd> (<kbd>Cmd</kbd>+<kbd>V</kbd> on a Mac) to paste one. On a phone, tap a button.</span>
+<span class="row"><button type="button" class="btn big" id="shot-pick">Choose a screenshot or photo</button><button type="button" class="btn big ghost" id="shot-cam">Take a photo</button></span>
+<input type="file" id="shot-file" accept="image/*" hidden><input type="file" id="shot-cam-file" accept="image/*" capture="environment" hidden>
+</div>
+<div id="shot-progress" class="shot-progress" hidden><img id="shot-preview" alt="Your screenshot" width="120"><div class="shot-info"><p id="shot-stage" class="shot-stage" role="status">Reading</p><progress id="shot-bar" max="100" value="0"></progress> <span id="shot-pct" class="muted">0%%</span><p class="muted small">Reading happens on your device. Nothing is uploaded.</p></div></div>
+<p id="shot-error" class="callout" hidden>We could not read numbers from that image. Try a larger, sharper screenshot that shows the asking price and the financials, or choose <strong>Paste text</strong> or <strong>Type numbers</strong> above.</p>
+<details class="more"><summary>How do I take a screenshot?</summary><ul><li><strong>iPhone:</strong> press the side button and volume up together.</li><li><strong>Android:</strong> press power and volume down together.</li><li><strong>Windows:</strong> press <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, drag over the listing, then paste here.</li><li><strong>Mac:</strong> press <kbd>Cmd</kbd>+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd>, drag over the listing, then paste here.</li></ul><p class="muted small">Include the asking price and the financial details (cash flow, revenue) in the picture.</p></details>
+</div>
+<div id="panel-text" class="panel" role="tabpanel" aria-labelledby="tab-text" hidden>
+<label>Paste the listing text<textarea id="paste" rows="5" placeholder="Asking Price: $250,000&#10;Gross Revenue: $400,000&#10;Cash Flow (SDE): $100,000"></textarea></label><button type="button" class="btn big" id="parse">Fill in my numbers</button>
 <div id="link-help" class="link-help" role="region" aria-labelledby="link-help-h" hidden>
 <p class="link-help-h" id="link-help-h"><strong>That is a listing link. To fill in the numbers, paste the listing&#39;s text instead.</strong></p>
 <p>We never open or read listing sites for you. You copy what you see on the listing, and it stays in your browser.</p>
@@ -60,12 +77,13 @@ def calc_block(preset):
 <li><strong>Open the listing</strong> in a new tab (use the button below).</li>
 <li><strong>Select all the text</strong> on the listing page. Computer: press <kbd>Ctrl</kbd>+<kbd>A</kbd> (Windows) or <kbd>Cmd</kbd>+<kbd>A</kbd> (Mac). Phone: long-press on the page, then tap <strong>Select All</strong>.</li>
 <li><strong>Copy it.</strong> Computer: <kbd>Ctrl</kbd>+<kbd>C</kbd> or <kbd>Cmd</kbd>+<kbd>C</kbd>. Phone: tap <strong>Copy</strong>.</li>
-<li><strong>Come back here and paste</strong> into the <strong>Paste listing text</strong> box. The price, revenue and cash flow fill in automatically.</li>
+<li><strong>Come back here and paste</strong> into the <strong>Paste the listing text</strong> box. The price, revenue and cash flow fill in automatically.</li>
 </ol>
+<p class="muted">Easier on a phone? Take a screenshot of the listing and use the <strong>Screenshot</strong> choice instead.</p>
 <div class="row"><a class="btn" id="prompt-open" href="#" target="_blank" rel="noopener noreferrer" hidden>Open listing</a><a class="btn ghost" href="#bookmark-setup">Or use the bookmark button</a></div>
 </div>
-<div id="bookmark-setup" class="bookmark-setup">
-<h3>One-tap import: the listing bookmark button</h3>
+<label>Listing link (optional)<input id="url" type="url" placeholder="https://www.example.com/listing" autocomplete="off"></label><button type="button" class="btn ghost" id="open">Open original listing</button>
+<details id="bookmark-setup" class="bookmark-setup more"><summary>Advanced: one-tap bookmark button</summary>
 <p>Save this button as a bookmark. Then, while you are looking at a listing in your own browser, tap the bookmark. It takes the text shown on that page and opens this analyzer with the text after the <code>#</code> in the address, so it never passes through our server. The fields fill in automatically.</p>
 <p class="row"><a class="btn bookmarklet" id="bookmarklet" draggable="true" href="#">Analyze this listing</a><button type="button" class="btn ghost" id="copy-bm">Copy button code</button></p>
 <p id="bm-msg" class="muted" role="status">Drag the button to your bookmarks bar, or follow the steps for your device.</p>
@@ -84,19 +102,31 @@ def calc_block(preset):
 <li>Tap <strong>Copy button code</strong> above.</li>
 <li>Bookmark this page (menu, then the star icon). Open menu, then <strong>Bookmarks</strong>, tap the three dots next to it, choose <strong>Edit</strong>, and replace the URL with the copied code. Save.</li>
 <li>Open a listing, tap the address bar, type <strong>Analyze</strong>, and tap the bookmark in the suggestions. Chrome for Android runs bookmark buttons from the address bar.</li>
-<li>If nothing happens, use the copy and paste steps above. They always work.</li>
+<li>If nothing happens, use a screenshot or copy and paste instead. They always work.</li>
 </ol></details>
-<p class="muted small">Some listing sites block bookmark buttons with their own security settings. If the button does nothing on a site, copy and paste the listing text instead.</p>
-</div></section>
-<section aria-labelledby="as-h"><h2 id="as-h">2. Acquisition assumptions</h2><div id="fields" class="grid"></div>
+<p class="muted small">Some listing sites block bookmark buttons with their own security settings. If the button does nothing on a site, use a screenshot or copy and paste the listing text instead.</p>
+</details>
+</div>
+<div id="panel-type" class="panel" role="tabpanel" aria-labelledby="tab-type" hidden><p><strong>Type your numbers in the three big boxes in step 2.</strong> You can type 450000, $450,000, 450k or 1.2M. The results update as you type.</p></div>
+<p id="status" role="status" class="status muted">Nothing is read from any website. Verify all figures.</p></section>
+<section id="key-numbers" aria-labelledby="key-h"><h2 id="key-h">2. Your three key numbers</h2>
+<p id="example-note" class="callout">These start as <strong>example numbers</strong>. Replace them with your deal using one of the three ways above.</p>
+<div id="key-fields" class="keygrid"></div>
+<div id="live" class="live" aria-live="polite"></div>
+<p class="muted small">Using example loan terms from step 3 (change them there). Educational estimates only.</p>
+<div id="found-card" class="found-card" hidden><img id="found-img" alt="Your screenshot, to compare with the numbers" width="140"><div><p><strong>Compare with your listing.</strong> Fix any box that is wrong; the results update as you type.</p>
+<div class="extras"><label hidden>EBITDA<input id="x-ebitda" type="text" autocomplete="off"></label><label hidden>Inventory<input id="x-inventory" type="text" autocomplete="off"></label><label hidden>FF&amp;E<input id="x-ffe" type="text" autocomplete="off"></label><label hidden>Rent<input id="x-rent" type="text" autocomplete="off"></label><label hidden>Established<input id="x-established" type="text" autocomplete="off"></label><label hidden>Employees<input id="x-employees" type="text" autocomplete="off"></label></div>
+<p class="muted small">Extra details found on the listing are shown for your notes. They are not used in the math.</p></div></div>
+<p class="after-live"><button type="button" class="btn big" id="looks-right">Looks right. See the full results</button></p></section>
+<section aria-labelledby="as-h"><h2 id="as-h">3. Loan terms and other assumptions</h2><div id="fields" class="grid"></div>
 <label for="basis">Earnings basis<select id="basis"><option>SDE / owner benefit</option><option>EBITDA</option><option>Net operating cash flow</option></select></label>
 <p class="muted">Enter annual earnings before acquisition debt and taxes. Avoid double-counting expenses already included. All amounts USD. <button type="button" class="linkbtn" id="reset">Reset to example numbers</button></p></section>
-<section aria-labelledby="an-h"><h2 id="an-h">3. Deal analysis</h2><div id="results" class="grid" aria-live="polite"></div><p id="risk" class="muted"></p>
+<section aria-labelledby="an-h"><h2 id="an-h">4. Deal analysis</h2><div id="results" class="grid" aria-live="polite"></div><p id="risk" class="muted"></p>
 <h3>Five-year projection</h3><div class="scroll"><table><thead><tr><th>Year</th><th>Revenue</th><th>Cash after debt</th></tr></thead><tbody id="projection"></tbody></table></div>
 <details><summary>Loan amortization by year (bank loan plus seller note)</summary><div class="scroll"><table><thead><tr><th>Year</th><th>Payments</th><th>Interest</th><th>Principal</th><th>Ending balance</th></tr></thead><tbody id="amort"></tbody></table></div></details>
 <h3>Due diligence</h3><ul><li>Reconcile three years of tax returns, bank statements and financials.</li><li>Verify add-backs, owner workload, customer concentration and recurring revenue.</li><li>Check lease assignment, licenses, liabilities, inventory and working capital.</li><li>For digital assets, verify traffic, churn, source code rights and platform dependencies.</li></ul>
 <div class="actions"><button type="button" class="btn ghost" id="export">Export CSV</button><button type="button" class="btn ghost" id="print">Print / save PDF</button></div></section>
-<section aria-labelledby="sv-h"><h2 id="sv-h">4. Save and compare deals</h2>
+<section aria-labelledby="sv-h"><h2 id="sv-h">5. Save and compare deals</h2>
 <div class="savebox"><label for="deal-name">Deal name<input id="deal-name" maxlength="100" placeholder="e.g. Oak Street laundromat" autocomplete="off"></label><button type="button" class="btn" id="save">Save deal</button></div><p id="save-msg" class="muted" role="status"></p>
 <p id="guest-hint" class="callout" data-guest-only>Saved on this device only. <button type="button" class="linkbtn" data-auth="signup">Create a free account</button> to keep deals on any device, compare them side by side and opt in to free Treasury rate alerts. No credit card.</p>
 <p id="account-link" hidden><a href="/account/">Open My deals to compare saved deals</a></p>
@@ -135,7 +165,7 @@ home_body = '''<section class="hero"><h1>Know the numbers before you buy a busin
 <section aria-labelledby="faq-h"><h2 id="faq-h">Frequently asked questions</h2>''' + ''.join('<h3>%s</h3><p>%s</p>' % (esc(q), esc(a)) for q, a in HOME_FAQ) + '</section>'
 page('/', 'Business Acquisition Deal Analyzer | Free ROI, DSCR and Seller Financing Calculator',
      'Free business acquisition calculator. Model price, bank and seller financing, cash flow after debt, DSCR and payback, then save and compare deals with a free account.',
-     home_body, [app_ld('Business Acquisition Deal Analyzer', 'Free business acquisition deal calculator with saved deals and comparison.', '/'), faq_ld(HOME_FAQ)], ('calc.js', 'import.js', 'common.js', 'app.js'))
+     home_body, [app_ld('Business Acquisition Deal Analyzer', 'Free business acquisition deal calculator with saved deals and comparison.', '/'), faq_ld(HOME_FAQ)], ('calc.js', 'import.js', 'shot.js', 'common.js', 'app.js'))
 
 # ---------- Industry pages ----------
 for i in INDUSTRIES:
@@ -170,7 +200,7 @@ for i in INDUSTRIES:
         how=''.join('<p>%s</p>' % x for x in i['value_how']), drivers=''.join('<li>%s</li>' % esc(x) for x in i['drivers']), ex=ex, verdict=verdict,
         name=esc(i['name']), checks=''.join('<li>%s</li>' % x for x in i['checks']), faq=''.join('<h3>%s</h3><p>%s</p>' % (esc(q), esc(a)) for q, a in i['faq']), refs=refs, rel=rel)
     ld = [app_ld(i['h1'], i['desc'], path), crumbs([('Home', '/'), (i['short'], path)]), faq_ld(i['faq'])]
-    page(path, i['title'], i['desc'], body, ld, ('calc.js', 'import.js', 'common.js', 'app.js'))
+    page(path, i['title'], i['desc'], body, ld, ('calc.js', 'import.js', 'shot.js', 'common.js', 'app.js'))
 
 # ---------- Account, privacy, terms, 404 ----------
 acct = '''<h1>My deals</h1>
@@ -216,10 +246,12 @@ lastmod = BUILD_DATE
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
 /api/*
   Cache-Control: no-store
 /data/*
   Cache-Control: public, max-age=300
+/ocr/*
+  Cache-Control: public, max-age=86400
 ''')
 print('built', len(list(OUT.rglob('*.html'))), 'html pages; base', BASE)

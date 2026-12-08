@@ -1,0 +1,4 @@
+In-browser screenshot reading (OCR) uses free open-source software, hosted on this site so no image or text is ever sent to a third party:
+- Tesseract.js 5.1.1 (Apache-2.0) https://github.com/naptha/tesseract.js
+- Tesseract.js-core 5.1.1 (Apache-2.0), WebAssembly build of the Tesseract OCR engine https://github.com/naptha/tesseract.js-core
+- English trained data "tessdata_best" (Apache-2.0) via @tesseract.js-data/eng (MIT) https://github.com/naptha/tessdata

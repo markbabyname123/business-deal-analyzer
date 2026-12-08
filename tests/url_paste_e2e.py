@@ -19,7 +19,12 @@ def ok(c, label, extra=''):
 def outputs_ok(pg):
     r = results(pg)
     return healthy(pg) or 'financing cannot exceed purchase price' in r
-def vals(pg): return [pg.input_value('#' + f) for f in ('price', 'revenue', 'earnings')]
+def go(pg, url, **kw):
+    """Open a page and pick the 'Paste text' choice (the paste box lives there), unless the page itself picks a choice."""
+    pg.goto(url, **kw)
+    if '#import=' not in url and pg.locator('#tab-text').count(): pg.click('#tab-text')
+
+def vals(pg): return [pg.input_value('#' + f).replace(',', '') for f in ('price', 'revenue', 'earnings')]
 def results(pg): return pg.inner_text('#results')
 def healthy(pg): r = results(pg); return 'Annual cash after debt' in r and 'NaN' not in r and 'Check inputs' not in r and 'Enter a number' not in r
 
@@ -31,7 +36,7 @@ with sync_playwright() as p:
         pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         for path in ('/', '/hvac/', '/sba-loan/'):
-            pg.goto(BASE + path + '#calculator', wait_until='load')
+            go(pg, BASE + path + '#calculator', wait_until='load')
             ok(healthy(pg), f'{tag} {path} calculator renders')
             for u in URLS:
                 pg.click('#reset'); v0, r0 = vals(pg), results(pg)
@@ -79,7 +84,7 @@ PASTE_JS = """([sel,t])=>{const e=document.querySelector(sel);e.focus();e.value=
 def prompt_ok(pg):
     if not pg.is_visible('#link-help'): return False
     t = pg.inner_text('#link-help')
-    return all(x in t for x in ('Open the listing', 'Select all', 'Ctrl', 'Cmd', 'long-press', 'Select All', 'Copy', 'paste', 'Paste listing text'))
+    return all(x in t for x in ('Open the listing', 'Select all', 'Ctrl', 'Cmd', 'long-press', 'Select All', 'Copy', 'paste', 'Paste the listing text'))
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
@@ -90,7 +95,7 @@ with sync_playwright() as p:
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('request', lambda r: reqs.append(r.url))
         for path in ('/', '/hvac/'):
-            pg.goto(BASE + path + '#calculator', wait_until='load'); pg.click('#reset')
+            go(pg, BASE + path + '#calculator', wait_until='load'); pg.click('#reset')
             v0 = vals(pg)
             # 1. pasting only the BizBuySell link: clear step-by-step prompt, Open listing button, calculator unchanged
             pg.evaluate(PASTE_JS, ['#paste', DANIEL]); pg.wait_for_timeout(150)
@@ -103,11 +108,11 @@ with sync_playwright() as p:
                 fs = pg.evaluate("parseFloat(getComputedStyle(document.querySelector('#link-help .link-help-h')).fontSize)")
                 ok(fs >= 17, f'{tag} {path} prompt heading is prominent on mobile', fs)
             # link typed/pasted in the URL box
-            pg.goto(BASE + path + '#calculator', wait_until='load')
+            go(pg, BASE + path + '#calculator', wait_until='load')
             pg.evaluate(PASTE_JS, ['#url', DANIEL]); pg.wait_for_timeout(150)
             ok(prompt_ok(pg), f'{tag} {path} link in URL box shows prompt')
             # 2. pasting listing text fills fields and outputs update instantly (no button click)
-            pg.goto(BASE + path + '#calculator', wait_until='load'); pg.click('#reset')
+            go(pg, BASE + path + '#calculator', wait_until='load'); pg.click('#reset')
             r0 = results(pg)
             pg.evaluate(PASTE_JS, ['#paste', BBS]); pg.wait_for_timeout(150)
             ok(vals(pg) == ['85000', '96000', '32500'], f'{tag} {path} pasted BizBuySell-style text auto-fills on paste', vals(pg))
@@ -118,19 +123,19 @@ with sync_playwright() as p:
             before = results(pg); pg.fill('#price', '950000'); ok(results(pg) != before and outputs_ok(pg), f'{tag} {path} instant recalc after import', results(pg)[:80])
             # 3. bookmark-button fragment auto-fills
             frag = '#import=' + urllib.parse.quote(FLIP, safe='') + '&src=' + urllib.parse.quote('https://flippa.com/12345678-content-site', safe='')
-            pg.goto('about:blank'); pg.goto(BASE + path + frag, wait_until='load'); pg.wait_for_timeout(300)
-            ok([pg.input_value('#' + f) for f in ('price', 'revenue', 'earnings', 'multiple')] == ['24000', '19800', '14400', '1.7'], f'{tag} {path} #import Flippa-style text auto-fills (monthly x12)', [pg.input_value('#' + f) for f in ('price', 'revenue', 'earnings', 'multiple')])
+            pg.goto('about:blank'); go(pg, BASE + path + frag, wait_until='load'); pg.wait_for_timeout(300)
+            ok([pg.input_value('#' + f).replace(',', '') for f in ('price', 'revenue', 'earnings', 'multiple')] == ['24000', '19800', '14400', '1.7'], f'{tag} {path} #import Flippa-style text auto-fills (monthly x12)', [pg.input_value('#' + f).replace(',', '') for f in ('price', 'revenue', 'earnings', 'multiple')])
             ok(pg.input_value('#paste').strip() == FLIP.strip(), f'{tag} {path} #import fills the paste box')
             ok(pg.input_value('#url') == 'https://flippa.com/12345678-content-site', f'{tag} {path} #import sets listing URL from src', pg.input_value('#url'))
             ok(pg.evaluate('location.hash') == '#calculator', f'{tag} {path} imported text removed from address bar', pg.evaluate('location.hash'))
             ok(outputs_ok(pg), f'{tag} {path} results update after #import (or explain financing conflict)', results(pg)[:80])
             # same-document hash change (analyzer already open)
-            pg.goto(BASE + path, wait_until='load'); pg.click('#reset')
+            go(pg, BASE + path, wait_until='load'); pg.click('#reset')
             pg.evaluate("t=>{location.hash='import='+encodeURIComponent(t)}", BBS); pg.wait_for_timeout(300)
             ok(vals(pg) == ['85000', '96000', '32500'], f'{tag} {path} #import via hashchange auto-fills', vals(pg))
             # fragment that is only a link: prompt, no change
-            pg.goto('about:blank'); pg.goto(BASE + path + '#calculator', wait_until='load'); pg.click('#reset'); v0 = vals(pg)
-            pg.goto(BASE + path + '#import=' + urllib.parse.quote(DANIEL, safe=''), wait_until='load'); pg.wait_for_timeout(300)
+            pg.goto('about:blank'); go(pg, BASE + path + '#calculator', wait_until='load'); pg.click('#reset'); v0 = vals(pg)
+            go(pg, BASE + path + '#import=' + urllib.parse.quote(DANIEL, safe=''), wait_until='load'); pg.wait_for_timeout(300)
             ok(prompt_ok(pg) and vals(pg) == v0 and healthy(pg), f'{tag} {path} #import with only a link shows prompt, calculator unchanged')
             # 4. bookmark button
             href = pg.get_attribute('#bookmarklet', 'href') or ''

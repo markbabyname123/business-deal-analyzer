@@ -1,0 +1,53 @@
+{
+ "bbs_desktop": {
+  "price": 85000,
+  "revenue": 96000,
+  "earnings": 32500,
+  "ffe": 40000,
+  "inventory": 3000,
+  "rent": 1200,
+  "established": 2015,
+  "employees": 1
+ },
+ "bbs_phone": {
+  "price": 450000,
+  "revenue": 412000,
+  "earnings": 138500,
+  "ffe": 300000,
+  "inventory": 5000,
+  "established": 2009,
+  "employees": 4,
+  "ebitda": 126000
+ },
+ "flippa_desktop": {
+  "price": 24000,
+  "revenue": 19800,
+  "earnings": 14400,
+  "multiple": 1.7
+ },
+ "flippa_phone": {
+  "price": 450000,
+  "revenue": 492000,
+  "earnings": 114000,
+  "multiple": 3.9
+ },
+ "dark_phone": {
+  "price": 1200000,
+  "revenue": 2350000,
+  "earnings": 410000,
+  "inventory": 60000,
+  "established": 2004,
+  "employees": 14
+ },
+ "bbs_long": {
+  "price": 1850000,
+  "revenue": 1420000,
+  "earnings": 512000,
+  "ffe": 650000,
+  "inventory": 18000,
+  "rent": 9500,
+  "established": 1998,
+  "employees": 12,
+  "ebitda": 468000
+ }
+}
