@@ -59,7 +59,7 @@ with sync_playwright() as p:
         ctx = b.new_context(viewport=vp, is_mobile=mobile, has_touch=mobile, device_scale_factor=2 if mobile else 1)
         pg = ctx.new_page(); errs = []; reqs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
-        pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'api/me' not in m.text else None)
+        pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'api/me' not in m.text and 'cloudflareinsights' not in m.text else None)   # Cloudflare injects its own analytics beacon on the live domain; our CSP blocks it
         pg.on('request', lambda r: reqs.append(r.url))
         # ---------- layout: three equal choices at the top ----------
         pg.goto(BASE + '/#calculator', wait_until='load'); pg.wait_for_timeout(300)
@@ -152,7 +152,7 @@ with sync_playwright() as p:
         pg.focus('#price'); pg.keyboard.press('Control+A'); pg.keyboard.type('85000'); pg.press('#price', 'Tab')
         ok('type', calc_ok(pg) and 'financing cannot exceed' not in results(pg), f'{tag} hvac page: small price does not leave an error from the example seller note', results(pg)[:80])
         ok('type', not errs, f'{tag} no JS or console errors', errs[:3])
-        ext = [u for u in reqs if not u.startswith(BASE) and not u.startswith('data:') and not u.startswith('blob:')]
+        ext = [u for u in reqs if not u.startswith(BASE) and not u.startswith('data:') and not u.startswith('blob:') and 'cloudflareinsights.com' not in u]
         ok('layout', not ext, f'{tag} no requests to any outside site (OCR is self-hosted; no scraping)', ext[:3])
         ctx.close()
     b.close()

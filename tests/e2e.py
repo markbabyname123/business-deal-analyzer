@@ -83,8 +83,8 @@ with sync_playwright() as p:
     page.fill('#price', ''); ok('Enter a number' in page.inner_text('#results'), 'blank input message'); page.click('#reset')
     ok(re.search(r'US Treasury 10-year yield: [0-9.]+%', page.inner_text('#macro')) is not None, 'Treasury context displayed', page.inner_text('#macro'))
     # parse listing text
-    page.fill('#paste', 'Asking Price: $325,000\nGross Revenue: $410K\nCash Flow: $98,500'); page.click('#parse')
-    ok(page.input_value('#price') == '325000' and page.input_value('#revenue') == '410000' and page.input_value('#earnings') == '98500', 'listing paste extraction')
+    page.click('#tab-text'); page.fill('#paste', 'Asking Price: $325,000\nGross Revenue: $410K\nCash Flow: $98,500'); page.click('#parse')
+    ok(page.input_value('#price').replace(',','') == '325000' and page.input_value('#revenue').replace(',','') == '410000' and page.input_value('#earnings').replace(',','') == '98500', 'listing paste extraction')
     # ---- 4. export CSV and print ----
     page.click('#reset')
     with page.expect_download() as dl: page.click('#export')
@@ -158,7 +158,7 @@ with sync_playwright() as p:
     p2.on('console', lambda m: cerr.append(m.text) if m.type == 'error' else None); p2.on('pageerror', lambda e: cerr.append(str(e)))
     p2.goto(BASE + '/saas/', wait_until='networkidle'); p2.click('#nav-signup'); p2.fill('#price', '300000'); p2.wait_for_timeout(300)
     ok(p2.locator('#auth-dialog').is_visible() and 'Annual cash' in p2.inner_text('#results'), 'app runs under the CSP')
-    ok(not [e for e in cerr if 'Content Security Policy' in e or 'Refused' in e], 'no CSP violations', cerr[:2]); c2.close()
+    ok(not [e for e in cerr if ('Content Security Policy' in e or 'Refused' in e) and 'cloudflareinsights' not in e], 'no CSP violations', cerr[:2]); c2.close()
     real = [e for e in errs if 'favicon' not in e and 'Failed to load resource' not in e and '401' not in e and '409' not in e]
     ok(not real, 'no console errors', real[:3])
     b.close()

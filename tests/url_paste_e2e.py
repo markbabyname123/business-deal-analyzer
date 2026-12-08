@@ -143,7 +143,7 @@ with sync_playwright() as p:
             ok(not any(x in href for x in ('fetch(', 'XMLHttpRequest', 'sendBeacon')), f'{tag} {path} bookmarklet has no network calls')
             ok(pg.locator('#bookmark-setup details').count() == 3, f'{tag} {path} setup instructions for computer, iPhone/iPad, Android')
             ok(pg.evaluate('document.documentElement.scrollWidth') <= w + 1, f'{tag} {path} no horizontal overflow')
-        ext = [u for u in reqs if not u.startswith(BASE) and not u.startswith('data:')]
+        ext = [u for u in reqs if not u.startswith(BASE) and not u.startswith('data:') and 'cloudflareinsights.com' not in u]   # Cloudflare adds its own analytics beacon on the live domain
         ok(not ext, f'{tag} no requests to outside sites (no scraping)', ext[:3])
         ok(not errs, f'{tag} no js errors', errs[:2])
         ctx.close()
