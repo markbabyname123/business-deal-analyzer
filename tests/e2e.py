@@ -150,7 +150,7 @@ with sync_playwright() as p:
     # ---- 8. static files ----
     for f, must in [('/robots.txt', 'Sitemap: ' + CFGBASE), ('/sitemap.xml', CFGBASE + '/hvac/')]:
         t = get(f).read().decode(); ok(must in t, f + ' content')
-    sm = get('/sitemap.xml').read().decode(); ok(sm.count('<loc>') == 15, 'sitemap has 15 urls', sm.count('<loc>'))
+    sm = get('/sitemap.xml').read().decode(); ok(sm.count('<loc>') == 17, 'sitemap has 17 urls (incl. extension + its privacy page)', sm.count('<loc>'))
     try: get('/ads.txt'); ok(False, 'ads.txt must not exist (ads inactive)')
     except urllib.error.HTTPError as e: ok(e.code == 404, 'no ads.txt')
     # CSP check: a context WITHOUT csp bypass must run the app with no violations
