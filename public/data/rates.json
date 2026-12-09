@@ -1,12 +1,12 @@
 {
- "date": "2026-12-08",
- "rate": 5.01,
- "y2": 4.83,
- "y5": 4.85,
- "y30": 5.38,
- "prev_date": "2026-12-07",
+ "date": "2026-12-09",
+ "rate": 4.92,
+ "y2": 4.78,
+ "y5": 4.78,
+ "y30": 5.31,
+ "prev_date": "2026-12-08",
  "prev_rate": 5.01,
- "change_bps": 0,
+ "change_bps": -9,
  "history": [
   {
    "date": "2026-11-02",
@@ -107,6 +107,10 @@
   {
    "date": "2026-12-08",
    "y10": 5.01
+  },
+  {
+   "date": "2026-12-09",
+   "y10": 4.92
   }
  ],
  "source": "US Department of the Treasury, Daily Treasury Par Yield Curve Rates",
