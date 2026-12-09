@@ -27,3 +27,16 @@ try:
 except Exception as e: print('no heic:', e)
 # 4) small 640px blurry-ish thumbnail screenshot
 Image.open(S + 'bbs_desktop.png').convert('RGB').resize((640, 380)).save(O + 'small.jpg', quality=70)
+# 5) a listing split over three phone screens (for the several-screenshots test); screen 2 disagrees on the asking price
+from PIL import ImageFont
+def screen(lines, name):
+    im = Image.new('RGB', (1170, 1100), 'white'); d = ImageDraw.Draw(im)
+    try: f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 58); fb = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 64)
+    except Exception: f = fb = ImageFont.load_default()
+    y = 80
+    for lab, val in lines:
+        d.text((70, y), lab, fill=(60, 60, 60), font=f); d.text((70, y + 80), val, fill=(10, 10, 10), font=fb); y += 220
+    im.save(O + name)
+screen([('Asking Price', '$450,000'), ('Gross Revenue', '$412,000'), ('Location', 'Mesa, AZ')], 'split1.png')
+screen([('Cash Flow (SDE)', '$138,500'), ('Asking Price', '$440,000'), ('Employees', '4')], 'split2.png')
+screen([('Inventory', '$5,000'), ('Year Established', '2009')], 'split3.png')

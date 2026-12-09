@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Business Deal Analyzer: Listing Import",
+  "short_name": "Deal Analyzer",
+  "version": "1.0.0",
+  "description": "Click on a business-for-sale listing you are viewing to copy its numbers into the free Business Deal Analyzer.",
+  "homepage_url": "https://businessdealanalyzer.com/extension/",
+  "permissions": ["activeTab", "scripting"],
+  "action": {
+    "default_title": "Import this listing to Deal Analyzer",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  },
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+}

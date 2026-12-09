@@ -73,14 +73,15 @@ def calc_block(preset):
 <button type="button" role="tab" class="method" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1"><strong>Paste text</strong><span>Copy the listing text and paste it in</span></button>
 <button type="button" role="tab" class="method" id="tab-type" aria-controls="panel-type" aria-selected="false" tabindex="-1"><strong>Type numbers</strong><span>Just three boxes. Nothing to upload</span></button>
 </div>
-<input type="file" id="shot-file" class="vh" accept="image/*" tabindex="-1" aria-hidden="true"><input type="file" id="shot-cam-file" class="vh" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+<input type="file" id="shot-file" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true"><input type="file" id="shot-cam-file" class="vh" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
 <div id="panel-shot" class="panel" role="tabpanel" aria-labelledby="tab-shot">
 <div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop, paste or choose a screenshot of the listing">
-<strong class="drop-h">Drop or paste a screenshot of the listing</strong>
-<span class="drop-sub">Drag an image here, or press <kbd>Ctrl</kbd>+<kbd>V</kbd> (<kbd>Cmd</kbd>+<kbd>V</kbd> on a Mac) to paste one. On a phone, tap a button to pick a photo or take one.</span>
-<span class="row"><label for="shot-file" class="btn big" id="shot-pick" role="button" tabindex="0">Choose a screenshot or photo</label><label for="shot-cam-file" class="btn big ghost" id="shot-cam" role="button" tabindex="0" hidden>Take a photo</label></span>
+<strong class="drop-h">Drop or paste screenshots of the listing</strong>
+<span class="drop-sub">Drag images here, or press <kbd>Ctrl</kbd>+<kbd>V</kbd> (<kbd>Cmd</kbd>+<kbd>V</kbd> on a Mac) to paste one. On a phone, tap a button to pick a photo or take one.</span>
+<span class="row"><label for="shot-file" class="btn big" id="shot-pick" role="button" tabindex="0">Choose screenshots or photos</label><label for="shot-cam-file" class="btn big ghost" id="shot-cam" role="button" tabindex="0" hidden>Take a photo</label></span>
 </div>
 <div id="shot-progress" class="shot-progress" hidden><img id="shot-preview" alt="Your screenshot" width="120"><div class="shot-info"><p id="shot-stage" class="shot-stage" role="status">Reading</p><progress id="shot-bar" max="100" value="0"></progress> <span id="shot-pct" class="muted">0%%</span><p class="muted small">Reading happens on your device. Nothing is uploaded.</p></div></div>
+<div id="shot-queue" class="shot-queue" hidden><p class="shot-qh"><strong>Your images</strong> <span id="shot-count" class="muted small"></span></p><ul id="shot-list" class="shot-list"></ul><p class="row"><label for="shot-file" class="btn ghost small" id="shot-more" role="button" tabindex="0">Add another screenshot</label><label for="shot-cam-file" class="btn ghost small" id="shot-more-cam" role="button" tabindex="0" hidden>Take another photo</label><button type="button" class="linkbtn" id="shot-clear">Start over</button></p><p id="shot-sources" class="muted small"></p><p class="muted small">Listing spread over several screens? Add up to 10 images. Each box uses the first image that shows that number.</p></div>
 <div id="shot-error" class="shot-fail" role="alert" hidden><p><strong id="shot-err-msg">We could not read that image.</strong></p><p class="small">Error code: <span class="code" id="shot-err-code">E0</span>. You can still use <strong>Paste text</strong> or <strong>Type numbers</strong> above, they always work.</p></div><p id="shot-diag" class="diag" hidden></p>
 <details class="more"><summary>How do I take a screenshot?</summary><ul><li><strong>iPhone:</strong> press the side button and volume up together.</li><li><strong>Android:</strong> press power and volume down together.</li><li><strong>Windows:</strong> press <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, drag over the listing, then paste here.</li><li><strong>Mac:</strong> press <kbd>Cmd</kbd>+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd>, drag over the listing, then paste here.</li></ul><p class="muted small">Include the asking price and the financial details (cash flow, revenue) in the picture.</p></details>
 </div>
@@ -280,3 +281,5 @@ CACHE_RULES = ''.join('/%s\n  Cache-Control: no-cache\n' % f for f in ASSET) + '
   Cache-Control: no-cache
 ''' + CACHE_RULES)
 print('built', len(list(OUT.rglob('*.html'))), 'html pages; base', BASE)
+# browser extension zips (public/extension/*.zip) and the unpacked copies used by the tests
+import sys as _sys; _sys.path.insert(0, str(ROOT / 'tools')); import build_ext; build_ext.build()

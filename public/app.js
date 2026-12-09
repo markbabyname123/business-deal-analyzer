@@ -25,7 +25,19 @@
   function tr(cells, th) { var r = document.createElement('tr'); cells.forEach(function (c) { var td = document.createElement(th ? 'th' : 'td'); td.textContent = c; r.append(td); }); return r; }
 
   function calc() {
-    var a = read(), m = C.model(a); last = m;
+    var a = read();
+    // Asking price and cash flow are needed for results; until they are typed, show what to enter instead of numbers.
+    var need = [['price', 'asking price'], ['earnings', 'cash flow']].filter(function (x) { return !isFinite(a[x[0]]) && String($(x[0]).value).trim() === ''; }).map(function (x) { return x[1]; });
+    if (need.length) {
+      var msg = 'Enter ' + need.join(' and ') + ' to see results.';
+      last = { error: msg };
+      var pm = document.createElement('p'); pm.className = 'need'; pm.textContent = msg; $('results').replaceChildren(pm);
+      $('projection').replaceChildren(); $('amort').replaceChildren(); $('risk').textContent = '';
+      if ($('live')) { var lp = document.createElement('p'); lp.className = 'need'; lp.textContent = msg; $('live').replaceChildren(lp); }
+      return;
+    }
+    if (!isFinite(a.revenue) && String($('revenue').value).trim() === '') a.revenue = 0;   // revenue is optional: margin shows N/A until it is typed
+    var m = C.model(a); last = m;
     if (m.error) { $('results').textContent = m.error; $('projection').replaceChildren(); $('amort').replaceChildren(); $('risk').textContent = ''; if ($('live')) $('live').textContent = m.error; return; }
     var rows = [['Annual cash after debt', F.money(m.cash)], ['Monthly debt payment', F.money(m.monthly)], ['Total cash invested', F.money(m.equity)],
       ['Cash-on-cash return', isFinite(m.cashOnCash) ? F.ratio(m.cashOnCash) + '%' : 'N/A'], ['Debt coverage (DSCR)', isFinite(m.dscr) ? F.ratio(m.dscr) + 'x' : 'N/A'],
@@ -106,7 +118,7 @@
       if (el) el.classList.remove('found');
       if (h) { h.textContent = ''; h.className = 'hint'; }
       if (found[k] != null && el) { el.value = k === 'multiple' ? found[k] : Number(found[k]).toLocaleString('en-US'); if (typeof lastGood !== 'undefined') lastGood[k] = el.value; names.push(LABELS3[k]); if (k !== 'multiple') { el.classList.add('found'); if (h) { h.textContent = 'Found. Check it.'; h.className = 'hint ok'; } } }
-      else if (k !== 'multiple' && h) { h.textContent = 'Not found. Please type it.'; h.className = 'hint warn'; missing.push(LABELS3[k]); }
+      else if (k !== 'multiple' && h) { h.textContent = 'Not found. Please type it.'; h.className = 'hint warn'; missing.push(LABELS3[k]); if (el) { el.value = ''; if (typeof lastGood !== 'undefined') lastGood[k] = ''; } }   // never leave a sample number in a box the listing did not fill
     });
     if (found.basis && $('basis')) $('basis').value = found.basis;
     var extras = [];
@@ -206,48 +218,153 @@
     $('shot-error').hidden = false; diag('ERROR ' + code);
   }
   function hideFail() { $('shot-error').hidden = true; }
-  function handleImage(file, fromPicker) {
-    selectMethod('shot', false);
-    if (!file || !S || !(fromPicker && file.size > 0 && !/^(text|application)\//.test(file.type || '') || S.isImage(file))) { say('That file is not an image. Choose a screenshot or photo (PNG, JPG or iPhone HEIC), or use Paste text or Type numbers.'); return; }
-    if (busy) { say('Still reading the first screenshot. One moment.'); return; }
-    busy = true; hideLinkHelp(); diag('file ' + ((file.type || 'no-type').replace('image/', '')) + ' ' + (Math.round((file.size || 0) / 10240) / 100) + 'MB');
-    if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch (e) { } }
-    previewUrl = URL.createObjectURL(file);
-    ['shot-preview', 'found-img'].forEach(function (id) { var im = $(id); if (im) { im.hidden = false; if (!im.__ok) { im.__ok = 1; im.addEventListener('error', function () { im.hidden = true; }); } } });   // a HEIC photo cannot be shown by most browsers; hide the broken thumbnail rather than show alt text
-    $('shot-preview').src = previewUrl; if ($('found-img')) $('found-img').src = previewUrl;
-    $('shot-progress').hidden = false; hideFail(); $('drop').hidden = true;   // the progress takes the drop zone's place, so it is always in view
-    try { $('shot-progress').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { }
-    setProgress('Opening your image', 0.02); say('Reading your screenshot on this device. Nothing is uploaded.');
-    var merged = {}, notes = [];
-    S.read(file, setProgress, function (text, pass) {
-      var d = I.extractDetailed(I.normalizeOcr(text));
-      Object.keys(d).forEach(function (k) { if (k === 'notes') { d.notes.forEach(function (n) { if (notes.indexOf(n) < 0) notes.push(n); }); } else if (merged[k] == null) merged[k] = d[k]; });
-      return pass >= 1 && KEYS3.every(function (k) { return merged[k] != null; });   // two reading passes always (a lone digit is easy to miss), a third only if a key number is still missing
-    }, diag).then(function () {
-      busy = false; $('drop').hidden = false; $('shot-progress').hidden = true;
-      if (!KEYS3.some(function (k) { return merged[k] != null; })) {
-        showFail('E7');
-        say('We could not find the numbers in that image. Try a larger, sharper screenshot that shows the asking price and financials, or use Paste text or Type numbers.');
-        return;
-      }
-      diag('filled ' + KEYS3.filter(function (k) { return merged[k] != null; }).length + '/3');
-      applyFound(merged, notes, 'your screenshot');
-    }).catch(function (e) {
-      busy = false; $('drop').hidden = false; $('shot-progress').hidden = true;
-      var code = (e && e.code) || 'E6'; if (e && e.detail) diag('detail ' + e.detail); else if (e && !e.code && e.message) diag('detail ' + String(e.message).slice(0, 80));
-      showFail(code, e && e.code && e.message ? e.message : CODES[code]);
-      say((e && e.code && e.message ? e.message + ' ' : '') + 'The screenshot could not be read (error ' + code + '). Try Paste text or Type numbers instead.');
+  // ---- Several screenshots: each is read in turn on this device; every box takes its number from the first image that has it ----
+  var MAX_SHOTS = 10, shots = [], shotSeq = 0;
+  var FIELD_NAMES = { price: 'Asking price', revenue: 'Revenue', earnings: 'Cash flow / SDE', ebitda: 'EBITDA', inventory: 'Inventory', ffe: 'FF&E', rent: 'Rent', established: 'Established', employees: 'Employees', multiple: 'Multiple' };
+  var MERGE_KEYS = Object.keys(FIELD_NAMES);
+  function isPic(file, fromPicker) { return !!file && !!S && (fromPicker && file.size > 0 && !/^(text|application)\//.test(file.type || '') || S.isImage(file)); }
+  function shotNo(s) { return shots.indexOf(s) + 1; }
+  function fmtVal(k, v) { return k === 'established' || k === 'employees' ? String(v) : k === 'multiple' ? v + 'x' : money(v); }
+  function renderShots() {
+    var list = $('shot-list'), q = $('shot-queue'); if (!list || !q) return;
+    q.hidden = !shots.length; list.replaceChildren();
+    shots.forEach(function (s, idx) {
+      var li = document.createElement('li'); li.className = 'shot-item' + (s.status === 'error' ? ' bad' : '');
+      var im = document.createElement('img'); im.alt = 'Image ' + (idx + 1); im.src = s.url; im.width = 64; im.height = 64;
+      im.addEventListener('error', function () { im.hidden = true; ph.hidden = false; });
+      var ph = document.createElement('span'); ph.className = 'shot-ph'; ph.textContent = (s.file.name.split('.').pop() || 'IMG').toUpperCase().slice(0, 4); ph.hidden = true;
+      var info = document.createElement('span'); info.className = 'shot-meta';
+      var t = document.createElement('strong'); t.textContent = 'Image ' + (idx + 1);
+      var st = document.createElement('span'); st.className = 'shot-st';
+      st.textContent = s.status === 'waiting' ? 'Waiting' : s.status === 'reading' ? 'Reading…' : s.status === 'error' ? 'Could not read (' + s.code + ')' : (s.count ? 'Found ' + s.count + (s.count === 1 ? ' number' : ' numbers') : 'No numbers found');
+      info.append(t, st);
+      var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'linkbtn shot-rm'; rm.textContent = 'Remove'; rm.setAttribute('aria-label', 'Remove image ' + (idx + 1));
+      rm.disabled = s.status === 'reading';
+      rm.addEventListener('click', function () { removeShot(s); });
+      li.append(im, ph, info, rm); list.append(li);
     });
+    var full = shots.length >= MAX_SHOTS;
+    ['shot-more', 'shot-more-cam'].forEach(function (id) { var el = $(id); if (el) el.classList.toggle('off', full); });
+    if ($('shot-count')) $('shot-count').textContent = shots.length + ' of ' + MAX_SHOTS + ' images';
+  }
+  function removeShot(s) {
+    var k = shots.indexOf(s); if (k < 0 || s.status === 'reading') return;
+    shots.splice(k, 1); try { URL.revokeObjectURL(s.url); } catch (e) { }
+    diag('removed image ' + (k + 1)); renderShots(); applyMerged();
+  }
+  function clearShots() { shots.forEach(function (s) { try { URL.revokeObjectURL(s.url); } catch (e) { } }); shots = []; renderShots(); hideFail(); if ($('shot-sources')) $('shot-sources').textContent = ''; }
+  // A new pick from the main buttons or drop zone starts a new listing; "Add another", "Take another photo" and pasting add to the current set.
+  var appendNext = false, capNote = '';
+  function addImages(files, fromPicker, append) {
+    selectMethod('shot', false);
+    files = Array.prototype.slice.call(files || []);
+    var pics = files.filter(function (f) { return isPic(f, fromPicker); });
+    if (!pics.length) { say('That file is not an image. Choose a screenshot or photo (PNG, JPG or iPhone HEIC), or use Paste text or Type numbers.'); return; }
+    var room = (!append && !busy) ? MAX_SHOTS : MAX_SHOTS - shots.length, skipped = 0;
+    if (pics.length > room) { skipped = pics.length - Math.max(0, room); pics = pics.slice(0, Math.max(0, room)); }
+    if (!pics.length) { say('You already have ' + MAX_SHOTS + ' images, the most it reads at once. Remove one to add another.'); return; }
+    if (!append && !busy && shots.length) { clearShots(); room = MAX_SHOTS; }
+    hideLinkHelp(); hideFail();
+    pics.forEach(function (f) { shots.push({ id: ++shotSeq, file: f, url: URL.createObjectURL(f), status: 'waiting', found: {}, notes: [], count: 0 }); });
+    diag('added ' + pics.length + ' image' + (pics.length > 1 ? 's' : '') + ' (' + pics.map(function (f) { return (f.type || 'no-type').replace('image/', '') + ' ' + (Math.round((f.size || 0) / 10240) / 100) + 'MB'; }).join(', ') + ')');
+    capNote = skipped ? 'Only the first ' + MAX_SHOTS + ' images are read; ' + skipped + ' not added.' : '';
+    if (capNote) say(capNote);
+    renderShots(); pump();
+  }
+  function handleImage(file, fromPicker) { addImages([file], fromPicker); }
+  function pump() {
+    if (busy) return;
+    var s = shots.filter(function (x) { return x.status === 'waiting'; })[0];
+    if (!s) { $('drop').hidden = false; $('shot-progress').hidden = true; finishAll(); return; }
+    busy = true; s.status = 'reading'; renderShots();
+    var n = shotNo(s), total = shots.length;
+    var im = $('shot-preview'); if (im) { im.hidden = false; if (!im.__ok) { im.__ok = 1; im.addEventListener('error', function () { im.hidden = true; }); } im.src = s.url; }
+    $('shot-progress').hidden = false; $('drop').hidden = true;   // the progress takes the drop zone's place, so it is always in view
+    try { $('shot-progress').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { }
+    var label = total > 1 ? 'Image ' + n + ' of ' + total + ': ' : '';
+    var prog = function (stage, frac) { setProgress(label + stage, frac); };
+    prog('Opening your image', 0.02); say('Reading ' + (total > 1 ? 'image ' + n + ' of ' + total : 'your screenshot') + ' on this device. Nothing is uploaded.');
+    diag('image ' + n);
+    S.read(s.file, prog, function (text, pass) {
+      var d = I.extractDetailed(I.normalizeOcr(text));
+      Object.keys(d).forEach(function (k) { if (k === 'notes') { d.notes.forEach(function (x) { if (s.notes.indexOf(x) < 0) s.notes.push(x); }); } else if (s.found[k] == null) s.found[k] = d[k]; });
+      return pass >= 1 && KEYS3.every(function (k) { return s.found[k] != null; });   // two reading passes always (a lone digit is easy to miss), a third only if a key number is still missing
+    }, diag).then(function () {
+      s.status = 'done'; s.count = MERGE_KEYS.filter(function (k) { return s.found[k] != null; }).length;
+      diag('image ' + n + ' found ' + s.count);
+    }, function (e) {
+      s.status = 'error'; s.code = (e && e.code) || 'E6'; s.msg = e && e.code && e.message ? e.message : CODES[s.code];
+      if (e && e.detail) diag('detail ' + e.detail); else if (e && !e.code && e.message) diag('detail ' + String(e.message).slice(0, 80));
+      diag('image ' + n + ' ERROR ' + s.code);
+    }).then(function () {
+      busy = false; renderShots();
+      if (shots.indexOf(s) >= 0 && s.status === 'done' && s.count) applyMerged();
+      pump();
+    });
+  }
+  function merge() {
+    var out = { found: {}, from: {}, conflicts: {}, notes: [] };
+    shots.forEach(function (s, idx) {
+      if (s.status !== 'done') return;
+      MERGE_KEYS.forEach(function (k) {
+        var v = s.found[k]; if (v == null) return;
+        if (out.found[k] == null) { out.found[k] = v; out.from[k] = idx + 1; if (k === 'earnings' && s.found.basis) out.found.basis = s.found.basis; if (k === 'rent' && s.found.rentPeriod) out.found.rentPeriod = s.found.rentPeriod; }
+        else if (Math.abs(Number(v) - Number(out.found[k])) > 0.005 * Math.max(1, Math.abs(Number(out.found[k])))) (out.conflicts[k] = out.conflicts[k] || []).push({ n: idx + 1, v: v });
+      });
+      s.notes.forEach(function (x) { if (out.notes.indexOf(x) < 0) out.notes.push(x); });
+    });
+    return out;
+  }
+  function applyMerged() {
+    var m = merge(), done = shots.filter(function (s) { return s.status === 'done'; }).length;
+    if (!KEYS3.some(function (k) { return m.found[k] != null; })) return false;
+    var cf = Object.keys(m.conflicts);
+    var notes = m.notes.slice();
+    if (cf.length) notes.push('Images disagree on ' + cf.map(function (k) { return FIELD_NAMES[k].toLowerCase(); }).join(', ') + '. The first image\'s number was used; check it.');
+    applyFound(m.found, notes, shots.length > 1 ? done + ' screenshots' : 'your screenshot');
+    var first = shots.filter(function (s) { return s.status === 'done' && s.count; })[0];
+    if (first && $('found-img')) { var fi = $('found-img'); fi.hidden = false; if (!fi.__ok) { fi.__ok = 1; fi.addEventListener('error', function () { fi.hidden = true; }); } fi.src = first.url; }
+    // Say where each number came from, and flag images that disagree.
+    KEYS3.forEach(function (k) {
+      var h = $('hint-' + k); if (!h || m.found[k] == null) return;
+      if (m.conflicts[k]) { h.className = 'hint warn'; h.textContent = 'Image ' + m.from[k] + ' says ' + fmtVal(k, m.found[k]) + '; ' + m.conflicts[k].map(function (c) { return 'image ' + c.n + ' says ' + fmtVal(k, c.v); }).join('; ') + '. Check which is right.'; }
+      else if (shots.length > 1) h.textContent = 'Found in image ' + m.from[k] + '. Check it.';
+    });
+    var src = $('shot-sources');
+    if (src) src.textContent = shots.length > 1 ? 'Where each number came from: ' + MERGE_KEYS.filter(function (k) { return m.found[k] != null; }).map(function (k) { return FIELD_NAMES[k] + ' ' + fmtVal(k, m.found[k]) + ' (image ' + m.from[k] + (m.conflicts[k] ? ', differs from image ' + m.conflicts[k].map(function (c) { return c.n; }).join(', ') : '') + ')'; }).join(' · ') : '';
+    diag('filled ' + KEYS3.filter(function (k) { return m.found[k] != null; }).length + '/3' + (cf.length ? ' conflicts ' + cf.join(',') : ''));
+    return true;
+  }
+  function finishAll() {
+    if (!shots.length) return;
+    var cn = capNote; capNote = '';
+    var tail = function () { if (cn) say($('status').textContent + ' ' + cn); };
+    var m = merge(), errs = shots.filter(function (s) { return s.status === 'error'; });
+    if (KEYS3.some(function (k) { return m.found[k] != null; })) {
+      if (errs.length) say($('status').textContent + ' ' + errs.length + ' image' + (errs.length > 1 ? 's' : '') + ' could not be read (' + errs.map(function (s) { return 'image ' + shotNo(s) + ': ' + s.code; }).join(', ') + ').');
+      tail(); return;
+    }
+    if (errs.length === shots.length) {
+      var e = errs[errs.length - 1]; showFail(e.code, e.msg);
+      say((e.msg ? e.msg + ' ' : '') + 'The screenshot could not be read (error ' + e.code + '). Try Paste text or Type numbers instead.');
+    } else {
+      showFail('E7');
+      say('We could not find the numbers in ' + (shots.length > 1 ? 'those images' : 'that image') + '. Try a larger, sharper screenshot that shows the asking price and financials, or use Paste text or Type numbers.');
+    }
+    tail();
   }
   if ($('drop') && S) {
     var pickInput = $('shot-file'), camInput = $('shot-cam-file');
     var drop = $('drop');
     // "Take a photo" only makes sense on phones and tablets; on a computer the camera input just opens a file picker (or nothing), so it stays hidden.
-    try { if ((navigator.maxTouchPoints || 0) > 0 || (window.matchMedia && matchMedia('(pointer:coarse)').matches)) $('shot-cam').hidden = false; } catch (e) { }
+    try { if ((navigator.maxTouchPoints || 0) > 0 || (window.matchMedia && matchMedia('(pointer:coarse)').matches)) { $('shot-cam').hidden = false; if ($('shot-more-cam')) $('shot-more-cam').hidden = false; } } catch (e) { }
+    if ($('shot-clear')) $('shot-clear').addEventListener('click', function () { if (busy) { say('Wait for the current image to finish, then start over.'); return; } clearShots(); diag('start over', true); say('Cleared. Add a screenshot of the next listing.'); });
+    [['shot-more', 'shot-file'], ['shot-more-cam', 'shot-cam-file']].forEach(function (x) { var el = $(x[0]); if (el) el.addEventListener('click', function (e) { if (shots.length >= MAX_SHOTS) { e.preventDefault(); say('You already have ' + MAX_SHOTS + ' images. Remove one to add another.'); return; } tapped($(x[1]), x[0]); appendNext = true; }); });
     // The two buttons are <label for=...> elements: the browser itself opens the picker on the tap, which iPhones always allow.
     // Everything else that opens the picker calls input.click() right inside the tap handler (no waiting first), which iPhones also allow.
     var waiting = null;
     function tapped(inp, how) {
+      appendNext = false;
       inp.value = ''; hideFail(); diag('tap ' + how, true);
       waiting = { inp: inp, at: Date.now(), left: false };
     }
@@ -262,7 +379,7 @@
     // Tapping the "Screenshot" choice at the top opens the picker straight away (people expect it to do something).
     $('tab-shot').addEventListener('click', function () { if (!busy) openPicker(pickInput, 'screenshot tab'); });
     [pickInput, camInput].forEach(function (inp) {
-      inp.addEventListener('change', function () { waiting = null; if (inp.files && inp.files[0]) { diag('picked'); handleImage(inp.files[0], true); } else { diag('picker closed, no file'); } });
+      inp.addEventListener('change', function () { waiting = null; if (inp.files && inp.files[0]) { diag('picked ' + inp.files.length); var ap = appendNext; appendNext = false; addImages(inp.files, true, ap); } else { diag('picker closed, no file'); } });
       inp.addEventListener('cancel', function () { waiting = null; diag('picker cancelled'); });
     });
     // If the page comes back from the picker and no photo arrives, say so (E1) instead of doing nothing.
@@ -275,15 +392,15 @@
     document.addEventListener('visibilitychange', function () { if (!waiting) return; if (document.hidden) { waiting.left = true; diag('picker open'); } else back(); });
     ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
     ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
-    drop.addEventListener('drop', function (e) { var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) handleImage(f); else say('Drop an image file (a screenshot or photo).'); });
+    drop.addEventListener('drop', function (e) { var fs = e.dataTransfer && e.dataTransfer.files; if (fs && fs.length) addImages(fs); else say('Drop an image file (a screenshot or photo).'); });
     // Dropping a file anywhere else on the page must not navigate away from the analyzer.
     window.addEventListener('dragover', function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) e.preventDefault(); });
-    window.addEventListener('drop', function (e) { if (e.target && e.target.closest && e.target.closest('#drop')) return; var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) { e.preventDefault(); if (S.isImage(f)) handleImage(f); } });
+    window.addEventListener('drop', function (e) { if (e.target && e.target.closest && e.target.closest('#drop')) return; var fs = e.dataTransfer && e.dataTransfer.files; if (fs && fs.length) { e.preventDefault(); addImages(fs, false, !!(e.target && e.target.closest && e.target.closest('#shot-queue'))); } });
     // Ctrl/Cmd+V with an image on the clipboard works anywhere on the page.
     document.addEventListener('paste', function (e) {
       if (e.defaultPrevented) return; var cd = e.clipboardData; if (!cd) return;
-      var f = null; if (cd.files && cd.files.length) f = cd.files[0]; else if (cd.items) { for (var i = 0; i < cd.items.length; i++) if (cd.items[i].kind === 'file' && /^image\//.test(cd.items[i].type)) { f = cd.items[i].getAsFile(); break; } }
-      if (f && S.isImage(f)) { e.preventDefault(); handleImage(f); }
+      var fl = []; if (cd.files && cd.files.length) fl = Array.prototype.slice.call(cd.files); else if (cd.items) { for (var i = 0; i < cd.items.length; i++) if (cd.items[i].kind === 'file' && /^image\//.test(cd.items[i].type)) fl.push(cd.items[i].getAsFile()); }
+      fl = fl.filter(function (f) { return f && S.isImage(f); }); if (fl.length) { e.preventDefault(); addImages(fl, false, true); }
     });
   }
 
@@ -296,7 +413,23 @@
   if ($('looks-right')) $('looks-right').onclick = function () { $('results').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
   // Bookmark-button import (secondary): #import=<encoded listing text>[&src=<encoded listing url>]. The fragment never reaches our server.
+  // Browser extension hand-off: #deal=1&price=...&title=... with numbers the visitor already checked in the extension popup.
+  function importFromDealHash() {
+    var d = I.parseDealHash ? I.parseDealHash(location.hash) : null;
+    if (!d) return false;
+    try { history.replaceState(null, '', location.pathname + location.search + '#calculator'); } catch (e) { }
+    selectMethod('type', false);
+    if (d.src) { var su = httpUrl(d.src); if (su) $('url').value = su; }
+    var name = [d.title, d.location].filter(Boolean).join(' (') + (d.title && d.location ? ')' : '');
+    if (name && $('deal-name')) $('deal-name').value = name.slice(0, 100);
+    var found = {}; Object.keys(d).forEach(function (k) { if (typeof d[k] === 'number') found[k] = d[k]; });
+    if (found.ebitda && !found.earnings) { found.earnings = found.ebitda; found.basis = 'EBITDA'; }
+    var ok = applyFound(found, d.location ? ['Location: ' + d.location + '.'] : [], 'the browser extension');
+    if (!ok) { say('The extension did not send an asking price, revenue or cash flow. Type them in below.'); var kn = $('key-numbers'); if (kn) kn.scrollIntoView({ block: 'start' }); }
+    return true;
+  }
   function importFromHash() {
+    if (importFromDealHash()) return true;
     var got = I.parseImportHash ? I.parseImportHash(location.hash) : null;
     if (!got) return false;
     try { history.replaceState(null, '', location.pathname + location.search + '#calculator'); } catch (e) { }

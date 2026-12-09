@@ -95,7 +95,7 @@ with sync_playwright() as p:
             r0 = results(pg); pg.fill('#price', '777777'); ok('screenshot', results(pg) != r0 and calc_ok(pg), f'{tag} {name}: editing a found box recalculates instantly')
         # other ways in: drag and drop, Ctrl/Cmd+V image paste, phone camera input
         for how, sample in (('drop', 'bbs_desktop'), ('paste', 'flippa_phone')):
-            pg.goto(BASE + '/#calculator', wait_until='load'); pg.wait_for_timeout(200)
+            pg.goto(BASE + '/#calculator', wait_until='load'); pg.reload(wait_until='load'); pg.wait_for_timeout(200)   # a fresh page: pasting adds to the images already there
             pg.evaluate(file_event_js(how), [b64(sample), sample + '.png', how]); st = wait_done(pg)
             got = key_vals(pg); want = expected_calc(EXP[sample])
             ok('screenshot', got == {k: want.get(k) for k in KEY} or all(got[k] == want[k] for k in want), f'{tag} {sample} via {"drag and drop" if how == "drop" else "image paste (Ctrl/Cmd+V)"}', got)

@@ -139,6 +139,10 @@
     });
     // Earnings: Cash Flow / SDE is used when the listing has it. EBITDA is used only when nothing else is given.
     if (found.earnings == null && found.ebitda != null) { found.earnings = found.ebitda; found.basis = 'EBITDA'; notes.push('The listing shows EBITDA but no cash flow / SDE, so EBITDA was used for earnings.'); }
+    // Plain sentences: "founded in 2004", "since 1998", "has 14 employees", "12 full-time staff".
+    var src = String(text || '');
+    if (found.established == null) { var me = /\b(?:founded|established|started|opened|in business since|since)\s+(?:in\s+)?((?:19|20)\d\d)\b/i.exec(src); if (me && +me[1] <= new Date().getFullYear()) found.established = +me[1]; }
+    if (found.employees == null) { var mp = /\b(\d{1,4})\s+(?:(?:full|part)[- ]time\s+)?(?:employees|staff members|staff|workers)\b/i.exec(src); if (mp) found.employees = +mp[1]; }
     found.notes = notes;
     return found;
   }
@@ -160,6 +164,53 @@
     if (src && !/^https?:\/\//i.test(src)) src = '';
     return { text: text, src: src };
   }
+
+  // ---- Location (generic: a "Location:" style label, else the first "City, ST" pair) ----
+  var STATES = 'AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|AB|BC|MB|NB|NL|NS|ON|PE|QC|SK';
+  var STATE_NAMES = 'Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming|Ontario|Quebec|British Columbia|Alberta';
+  function cleanPlace(v) {
+    v = String(v || '').replace(/\s+/g, ' ').replace(/^[\s:\-\u2013\u2014]+|[\s.;|]+$/g, '').trim();
+    if (!v || v.length > 80 || /\$|\d{4,}|https?:/i.test(v)) return '';
+    return v;
+  }
+  function extractLocation(text) {
+    var t = String(text || '').replace(/\r/g, '');
+    var lab = /^[ \t]*(?:business\s+)?(?:location|located\s+in|city|area|region|county)\b[ \t]*(?:[:\-\u2013\u2014][ \t]*)?(.*)$/gim, m;
+    while ((m = lab.exec(t))) {
+      var v = cleanPlace(m[1]);
+      if (!v) { var nxt = t.slice(lab.lastIndex).split('\n').map(function (x) { return x.trim(); }).filter(Boolean)[0]; v = cleanPlace(nxt); }
+      if (v && !/^(?:n\/?a|not\s+disclosed|undisclosed|confidential)$/i.test(v) && /[A-Za-z]{3}/.test(v)) return v;
+    }
+    var cs = new RegExp("\\b([A-Z][a-zA-Z.'\\-]+(?: [A-Z][a-zA-Z.'\\-]+){0,3}), ?(" + STATES + "|" + STATE_NAMES + ")\\b").exec(t);
+    if (cs) return cs[1] + ', ' + cs[2];
+    var cty = new RegExp("\\b([A-Z][a-zA-Z]+(?:\\s[A-Z][a-zA-Z]+)?\\s+County,\\s?(?:" + STATES + "|" + STATE_NAMES + "))\\b").exec(t);
+    return cty ? cty[1] : '';
+  }
+  // ---- Structured hand-off from the browser extension: #deal=1&price=...&src=... (a URL fragment: never sent to our server) ----
+  var DEAL_KEYS = ['price', 'revenue', 'earnings', 'ebitda', 'inventory', 'ffe', 'rent', 'established', 'employees', 'multiple'];
+  function dealHash(v) {
+    var p = ['deal=1'];
+    DEAL_KEYS.forEach(function (k) { var n = Number(String(v[k] == null ? '' : v[k]).replace(/[$,\s]/g, '')); if (v[k] !== '' && v[k] != null && isFinite(n) && n > 0) p.push(k + '=' + n); });
+    ['title', 'location', 'src'].forEach(function (k) { if (v[k]) p.push(k + '=' + encodeURIComponent(String(v[k]).slice(0, k === 'src' ? 500 : 120))); });
+    return '#' + p.join('&');
+  }
+  function parseDealHash(hash) {
+    var h = String(hash || '').replace(/^#/, '');
+    if (!/(^|&)deal=1(&|$)/.test(h)) return null;
+    var p; try { p = new URLSearchParams(h); } catch (e) { return null; }
+    var out = {};
+    DEAL_KEYS.forEach(function (k) {
+      var raw = p.get(k); if (raw == null || raw === '') return;
+      var n = Number(raw); if (!isFinite(n) || n <= 0 || n > 1e11) return;
+      if (k === 'established' && (n < 1800 || n > 2100)) return;
+      if (k === 'employees' && n > 100000) return;
+      out[k] = n;
+    });
+    var txt = function (k, max) { var v = (p.get(k) || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim(); return v.slice(0, max); };
+    out.title = txt('title', 100); out.location = txt('location', 80);
+    var src = p.get('src') || ''; out.src = /^https?:\/\//i.test(src) ? src.slice(0, 500) : '';
+    return out;
+  }
   // Bookmark button (bookmarklet): runs in the visitor's own browser on the listing page, reads the visible text and opens the
   // analyzer with it in the URL fragment (#import=...), which browsers never send to the server. No network requests.
   var IMPORT_MAX_CHARS = 30000;
@@ -170,6 +221,7 @@
       + "var w=null;try{w=window.open(u,'_blank');}catch(e){}if(!w){location.href=u;}}catch(e){}})();";
   }
   var api = { bookmarkletSource: bookmarkletSource, IMPORT_MAX_CHARS: IMPORT_MAX_CHARS, classify: classify, extract: extract, extractDetailed: extractDetailed, normalizeOcr: normalizeOcr,
-    looksLikeUrl: looksLikeUrl, isUrl: function (t) { return URL_RE.test(String(t || '')); }, parseImportHash: parseImportHash };
+    looksLikeUrl: looksLikeUrl, isUrl: function (t) { return URL_RE.test(String(t || '')); }, parseImportHash: parseImportHash,
+    extractLocation: extractLocation, dealHash: dealHash, parseDealHash: parseDealHash, DEAL_KEYS: DEAL_KEYS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DealImport = api;
 })(typeof window !== 'undefined' ? window : globalThis);

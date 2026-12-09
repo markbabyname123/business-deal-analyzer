@@ -80,7 +80,7 @@ with sync_playwright() as p:
     page.click('#reset')
     # invalid input handling
     page.fill('#down', '150'); ok('cannot exceed 100' in page.inner_text('#results'), 'invalid down payment message'); page.click('#reset')
-    page.fill('#price', ''); ok('Enter a number' in page.inner_text('#results'), 'blank input message'); page.click('#reset')
+    page.fill('#price', ''); ok('Enter asking price to see results' in page.inner_text('#results'), 'blank input message'); page.click('#reset')
     ok(re.search(r'US Treasury 10-year yield: [0-9.]+%', page.inner_text('#macro')) is not None, 'Treasury context displayed', page.inner_text('#macro'))
     # parse listing text
     page.click('#tab-text'); page.fill('#paste', 'Asking Price: $325,000\nGross Revenue: $410K\nCash Flow: $98,500'); page.click('#parse')

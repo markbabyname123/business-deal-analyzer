@@ -99,3 +99,16 @@ label.btn{cursor:pointer;display:inline-flex;align-items:center;justify-content:
 .diag{font:12px/1.4 ui-monospace,Menlo,monospace;color:#5b6770;margin:8px 0 0;word-break:break-word}
 .shot-fail{border-left:4px solid #b42318;background:#fef3f2;padding:10px 12px;border-radius:8px;margin:10px 0}
 .shot-fail .code{font-weight:700;font-family:ui-monospace,Menlo,monospace}
+.need{font-weight:600;color:#12645c;background:#edf5f3;border-radius:8px;padding:12px 14px;margin:0;grid-column:1/-1}
+.shot-queue{margin:12px 0;padding:12px;border:1px solid #cfd8dc;border-radius:10px;background:#fff}
+.shot-qh{margin:0 0 8px}
+.shot-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.shot-item{display:flex;align-items:center;gap:10px;border:1px solid #e1e8ea;border-radius:8px;padding:6px 8px;background:#f8fbfa}
+.shot-item.bad{background:#fef3f2}
+.shot-item img,.shot-ph{width:64px;height:64px;object-fit:cover;border-radius:6px;flex:none;background:#e9eef0}
+.shot-ph{display:flex;align-items:center;justify-content:center;font-weight:700;color:#5b6770;font-size:13px}
+.shot-ph[hidden]{display:none}
+.shot-meta{display:flex;flex-direction:column;flex:1;min-width:0;font-size:14px}
+.shot-st{color:#5b6770;font-size:13px}
+.shot-rm{flex:none;min-height:40px;padding:0 6px}
+#shot-more.off,#shot-more-cam.off{opacity:.5}
