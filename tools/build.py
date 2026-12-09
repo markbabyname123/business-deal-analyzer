@@ -60,8 +60,8 @@ def calc_block(preset):
 <div id="panel-shot" class="panel" role="tabpanel" aria-labelledby="tab-shot">
 <div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop, paste or choose a screenshot of the listing">
 <strong class="drop-h">Drop or paste a screenshot of the listing</strong>
-<span class="drop-sub">Drag an image here, or press <kbd>Ctrl</kbd>+<kbd>V</kbd> (<kbd>Cmd</kbd>+<kbd>V</kbd> on a Mac) to paste one. On a phone, tap a button.</span>
-<span class="row"><button type="button" class="btn big" id="shot-pick">Choose a screenshot or photo</button><button type="button" class="btn big ghost" id="shot-cam">Take a photo</button></span>
+<span class="drop-sub">Drag an image here, or press <kbd>Ctrl</kbd>+<kbd>V</kbd> (<kbd>Cmd</kbd>+<kbd>V</kbd> on a Mac) to paste one. On a phone, tap a button to pick a photo or take one.</span>
+<span class="row"><button type="button" class="btn big" id="shot-pick">Choose a screenshot or photo</button><button type="button" class="btn big ghost" id="shot-cam" hidden>Take a photo</button></span>
 <input type="file" id="shot-file" accept="image/*" hidden><input type="file" id="shot-cam-file" accept="image/*" capture="environment" hidden>
 </div>
 <div id="shot-progress" class="shot-progress" hidden><img id="shot-preview" alt="Your screenshot" width="120"><div class="shot-info"><p id="shot-stage" class="shot-stage" role="status">Reading</p><progress id="shot-bar" max="100" value="0"></progress> <span id="shot-pct" class="muted">0%%</span><p class="muted small">Reading happens on your device. Nothing is uploaded.</p></div></div>
@@ -246,12 +246,15 @@ lastmod = BUILD_DATE
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
 /api/*
   Cache-Control: no-store
 /data/*
   Cache-Control: public, max-age=300
 /ocr/*
   Cache-Control: public, max-age=86400
+/ocr/heic/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src data: blob:
 ''')
 print('built', len(list(OUT.rglob('*.html'))), 'html pages; base', BASE)

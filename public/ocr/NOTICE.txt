@@ -2,3 +2,4 @@ In-browser screenshot reading (OCR) uses free open-source software, hosted on th
 - Tesseract.js 5.1.1 (Apache-2.0) https://github.com/naptha/tesseract.js
 - Tesseract.js-core 5.1.1 (Apache-2.0), WebAssembly build of the Tesseract OCR engine https://github.com/naptha/tesseract.js-core
 - English trained data "tessdata_best" (Apache-2.0) via @tesseract.js-data/eng (MIT) https://github.com/naptha/tessdata
+- libheif-js 1.18.2 (LGPL-3.0, WebAssembly build of libheif) https://github.com/catdad-experiments/libheif-js, loaded only when someone uploads an iPhone HEIC photo that their browser cannot open itself. Unmodified; source is at the link. See heic/LICENSE-libheif-js.txt

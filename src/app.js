@@ -185,9 +185,9 @@
   var busy = false, previewUrl = '';
   var KEYS3 = ['price', 'revenue', 'earnings'];
   function setProgress(stage, frac) { $('shot-stage').textContent = stage + '…'; $('shot-bar').value = Math.round(Math.max(0, Math.min(1, frac)) * 100); $('shot-pct').textContent = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%'; }
-  function handleImage(file) {
+  function handleImage(file, fromPicker) {
     selectMethod('shot', false);
-    if (!file || !S || !S.isImage(file)) { say('That file is not an image. Choose a screenshot or photo (PNG or JPG), or use Paste text or Type numbers.'); return; }
+    if (!file || !S || !(fromPicker && file.size > 0 && !/^(text|application)\//.test(file.type || '') || S.isImage(file))) { say('That file is not an image. Choose a screenshot or photo (PNG, JPG or iPhone HEIC), or use Paste text or Type numbers.'); return; }
     if (busy) { say('Still reading the first screenshot. One moment.'); return; }
     busy = true; hideLinkHelp();
     if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch (e) { } }
@@ -217,11 +217,13 @@
   if ($('drop') && S) {
     var pickInput = $('shot-file'), camInput = $('shot-cam-file');
     var drop = $('drop');
+    // "Take a photo" only makes sense on phones and tablets; on a computer the camera input just opens a file picker (or nothing), so it stays hidden.
+    try { if ((navigator.maxTouchPoints || 0) > 0 || (window.matchMedia && matchMedia('(pointer:coarse)').matches)) $('shot-cam').hidden = false; } catch (e) { }
     $('shot-pick').onclick = function (e) { e.stopPropagation(); pickInput.value = ''; pickInput.click(); };
     $('shot-cam').onclick = function (e) { e.stopPropagation(); camInput.value = ''; camInput.click(); };
     drop.addEventListener('click', function (e) { if (e.target === drop || e.target.closest('.drop-h, .drop-sub')) { pickInput.value = ''; pickInput.click(); } });
     drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickInput.value = ''; pickInput.click(); } });
-    [pickInput, camInput].forEach(function (inp) { inp.addEventListener('change', function () { if (inp.files && inp.files[0]) handleImage(inp.files[0]); }); });
+    [pickInput, camInput].forEach(function (inp) { inp.addEventListener('change', function () { if (inp.files && inp.files[0]) handleImage(inp.files[0], true); }); });
     ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
     ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
     drop.addEventListener('drop', function (e) { var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) handleImage(f); else say('Drop an image file (a screenshot or photo).'); });
