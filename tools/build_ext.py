@@ -44,6 +44,8 @@ def build():
                 for f in sorted(p for p in d.rglob('*') if p.is_file()):
                     info = zipfile.ZipInfo(str(f.relative_to(d)), date_time=(2026, 1, 1, 0, 0, 0)); info.compress_type = zipfile.ZIP_DEFLATED
                     zf.writestr(info, f.read_bytes())
+    for f in ('screenshot-1.png', 'screenshot-2.png'):
+        if (SRC / 'store' / f).exists(): shutil.copy(SRC / 'store' / f, OUT / f)
     return base['version']
 
 if __name__ == '__main__': print('extension', build())

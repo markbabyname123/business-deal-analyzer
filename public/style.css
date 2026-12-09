@@ -112,3 +112,8 @@ label.btn{cursor:pointer;display:inline-flex;align-items:center;justify-content:
 .shot-st{color:#5b6770;font-size:13px}
 .shot-rm{flex:none;min-height:40px;padding:0 6px}
 #shot-more.off,#shot-more-cam.off{opacity:.5}
+.ext-cta{margin:10px 0 4px;font-size:15px}
+.ext-dl{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.shot-wide{width:100%;height:auto;border:1px solid #cfd8dc;border-radius:10px}
+.lead{font-size:18px}
+@media (max-width:640px){.ext-dl .btn{width:100%;text-align:center}}

@@ -113,6 +113,7 @@
   // Put what was found into the same boxes whichever way it was added, then ask the visitor to check it.
   function applyFound(found, notes, source) {
     var names = [], missing = [], keys = ['price', 'revenue', 'earnings'];
+    if ($('found-img')) $('found-img').hidden = true;   // shown again only for screenshot imports
     keys.concat(['multiple']).forEach(function (k) {
       var el = $(k), h = $('hint-' + k);
       if (el) el.classList.remove('found');

@@ -26,7 +26,7 @@ shutil.copytree(ROOT / 'src' / 'ocr', OUT / 'ocr')   # old address, kept for any
 # Scripts and styles get content-hashed names (app.1a2b3c4d5e.js) and are cached forever; the HTML is never cached,
 # so every visit picks up the newest code. Plain names are still written (uncached) for anything that links to them directly.
 ASSET = {}
-for f in ['style.css', 'calc.js', 'import.js', 'shot.js', 'common.js', 'app.js', 'account.js']:
+for f in ['style.css', 'calc.js', 'import.js', 'shot.js', 'common.js', 'app.js', 'account.js', 'extpage.js']:
     data = (ROOT / 'src' / f).read_text()
     if f == 'shot.js': data = data.replace('/ocr/', '/%s/' % OCRDIR)
     stem, ext = f.rsplit('.', 1)
@@ -43,12 +43,12 @@ def calc_example(values):
 money = lambda x: ('-' if round(x) < 0 else '') + '${:,.0f}'.format(abs(x))
 ratio = lambda x: '{:.2f}'.format(x)
 
-HEADER = '''<a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="/">Deal Analyzer</a><nav aria-label="Main"><a href="/#calculators">Calculators</a><a href="/account/" id="nav-account" hidden>My deals</a><button type="button" class="linkbtn" id="nav-login" data-auth="login">Log in</button><button type="button" class="btn small" id="nav-signup" data-auth="signup">Sign up free</button><button type="button" class="linkbtn" id="nav-logout" hidden>Log out</button></nav></header>'''
+HEADER = '''<a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="/">Deal Analyzer</a><nav aria-label="Main"><a href="/#calculators">Calculators</a><a href="/extension/" class="nav-ext">Extension</a><a href="/account/" id="nav-account" hidden>My deals</a><button type="button" class="linkbtn" id="nav-login" data-auth="login">Log in</button><button type="button" class="btn small" id="nav-signup" data-auth="signup">Sign up free</button><button type="button" class="linkbtn" id="nav-logout" hidden>Log out</button></nav></header>'''
 def footer():
     links = ''.join('<a href="/%s/">%s</a>' % (i['slug'], esc(i['short'])) for i in INDUSTRIES)
     return ('<footer><nav class="foot-links" aria-label="All calculators">%s</nav><p>Educational estimates only. Not financial, legal or tax advice. Listing data is unverified. '
             'Not affiliated with BizBuySell, Flippa or any marketplace. Treasury data: US Department of the Treasury. '
-            '<a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></p></footer>') % links
+            '<a href="/extension/">Get the free browser extension</a> · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></p></footer>') % links
 
 def head(title, desc, path, extra_ld=None, noindex=False, js=()):
     url = BASE + path
@@ -73,6 +73,7 @@ def calc_block(preset):
 <button type="button" role="tab" class="method" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1"><strong>Paste text</strong><span>Copy the listing text and paste it in</span></button>
 <button type="button" role="tab" class="method" id="tab-type" aria-controls="panel-type" aria-selected="false" tabindex="-1"><strong>Type numbers</strong><span>Just three boxes. Nothing to upload</span></button>
 </div>
+<p class="ext-cta">Looking at listings on a computer? <a href="/extension/">Get the free browser extension</a>: one click on a listing fills these boxes.</p>
 <input type="file" id="shot-file" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true"><input type="file" id="shot-cam-file" class="vh" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
 <div id="panel-shot" class="panel" role="tabpanel" aria-labelledby="tab-shot">
 <div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop, paste or choose a screenshot of the listing">
@@ -238,6 +239,81 @@ acct = '''<h1>My deals</h1>
 </div></div>'''
 page('/account/', 'My deals | ' + NAME, 'Your saved business acquisition deals, comparison and free alert settings.', acct, None, ('calc.js', 'common.js', 'account.js'), noindex=True)
 
+# ---------- browser extension + bookmark button ----------
+EXT_BODY = """<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <span>Browser extension</span></nav>
+<h1>Get the free browser extension</h1>
+<p class="lead">Looking at a business for sale? Click the Deal Analyzer button in your browser toolbar. It reads the listing you are looking at, shows you the asking price, revenue, cash flow and more to check, then opens the analyzer with everything filled in.</p>
+<p><img class="shot-wide" src="/extension/screenshot-1.png" width="1280" height="800" alt="The extension popup showing the asking price, revenue and cash flow it found on a listing, with an Open in Deal Analyzer button" loading="lazy"></p>
+<div class="ext-dl"><a class="btn big" href="/extension/business-deal-analyzer-chrome.zip" download id="dl-chrome">Download for Chrome</a><a class="btn big ghost" href="/extension/business-deal-analyzer-edge.zip" download id="dl-edge">Download for Edge</a><a class="btn big ghost" href="/extension/business-deal-analyzer-firefox.zip" download id="dl-firefox">Download for Firefox</a></div>
+<p class="muted small">Free. No account. Version %(ver)s. Works on any listing page you open yourself: it reads only that page, only when you click.</p>
+<section aria-labelledby="inst-h"><h2 id="inst-h">Install it (about a minute)</h2>
+<p>Store versions are being prepared. Until they are live, install the download directly:</p>
+<details class="more" open><summary><strong>Chrome</strong> (Windows, Mac, Chromebook)</summary><ol>
+<li>Click <strong>Download for Chrome</strong> above.</li>
+<li>Unzip the file: double-click it on a Mac, or right-click and choose <strong>Extract All</strong> on Windows. Keep the folder somewhere safe, for example Documents.</li>
+<li>Type <code>chrome://extensions</code> in the address bar and press Enter.</li>
+<li>Turn on <strong>Developer mode</strong> (top right).</li>
+<li>Click <strong>Load unpacked</strong> and choose the unzipped folder.</li>
+<li>Click the puzzle-piece icon in the toolbar and pin <strong>Business Deal Analyzer</strong> so the button is always visible.</li>
+</ol></details>
+<details class="more"><summary><strong>Microsoft Edge</strong></summary><ol>
+<li>Click <strong>Download for Edge</strong> and unzip it.</li>
+<li>Type <code>edge://extensions</code> in the address bar.</li>
+<li>Turn on <strong>Developer mode</strong> (left side), click <strong>Load unpacked</strong> and choose the unzipped folder.</li>
+<li>Click the puzzle-piece icon and show the button in the toolbar.</li>
+</ol></details>
+<details class="more"><summary><strong>Firefox</strong></summary><ol>
+<li>Click <strong>Download for Firefox</strong> and unzip it.</li>
+<li>Type <code>about:debugging#/runtime/this-firefox</code> in the address bar.</li>
+<li>Click <strong>Load Temporary Add-on</strong> and choose the <code>manifest.json</code> file inside the unzipped folder.</li>
+<li>Firefox removes temporary add-ons when it restarts. A permanent version will come through Mozilla's free add-on store.</li>
+</ol></details>
+<h3>Using it</h3><ol><li>Open a business-for-sale listing in your browser, on any site.</li><li>Click the <strong>Deal Analyzer</strong> button in the toolbar.</li><li>Check the numbers it found and fix any that are wrong.</li><li>Click <strong>Open in Deal Analyzer</strong>. Your results appear straight away.</li></ol>
+</section>
+<section aria-labelledby="bm-h" id="bookmarklet-steps"><h2 id="bm-h">No extension? Use the bookmark button</h2>
+<p>Works in Safari on Mac, iPhone and iPad, and in any other browser, with nothing to install. Save it as a bookmark, then tap it while you are looking at a listing. It reads that page's text only when you tap it and opens the analyzer with the numbers filled in.</p>
+<p class="row"><a class="btn bookmarklet" id="bm2" draggable="true" href="#">Import to Deal Analyzer</a><button type="button" class="btn ghost" id="bm2-copy">Copy bookmark code</button></p>
+<p id="bm2-msg" class="muted" role="status">Drag the button to your bookmarks bar, or follow the steps for your device.</p>
+<details class="more" open><summary><strong>iPhone or iPad</strong> (Safari)</summary><ol>
+<li>Tap <strong>Copy bookmark code</strong> above.</li>
+<li>Tap the Share button (the square with an arrow), then <strong>Add Bookmark</strong>. Name it <strong>Import to Deal Analyzer</strong> and tap Save.</li>
+<li>Tap the Bookmarks button (the open book), then <strong>Edit</strong>. Tap the bookmark you just saved.</li>
+<li>Tap the web address under the name, clear it, and paste the copied code. Tap Done.</li>
+<li>Open a listing in Safari. Tap the Bookmarks button and tap <strong>Import to Deal Analyzer</strong>.</li>
+</ol></details>
+<details class="more"><summary><strong>Mac</strong> (Safari, Chrome, Edge, Firefox)</summary><ol>
+<li>Show the bookmarks bar: Safari, View &gt; Show Favorites Bar (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>); Chrome or Edge, <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>.</li>
+<li>Drag <strong>Import to Deal Analyzer</strong> onto the bar.</li>
+<li>Open a listing and click it on the bar.</li>
+</ol></details>
+<details class="more"><summary><strong>Windows</strong> (Chrome, Edge, Firefox)</summary><ol>
+<li>Show the bookmarks bar with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>.</li>
+<li>Drag <strong>Import to Deal Analyzer</strong> onto the bar. If dragging does not work, right-click the bar, choose Add page, and paste the copied code as the URL.</li>
+<li>Open a listing and click it on the bar.</li>
+</ol></details>
+<details class="more"><summary><strong>Android</strong> (Chrome)</summary><ol>
+<li>Tap <strong>Copy bookmark code</strong>, then bookmark this page (menu, then the star).</li>
+<li>Menu, <strong>Bookmarks</strong>, the three dots next to the new bookmark, <strong>Edit</strong>: rename it <strong>Import to Deal Analyzer</strong> and paste the code as the URL.</li>
+<li>On a listing, tap the address bar, type <strong>Import</strong> and tap the bookmark in the suggestions.</li>
+</ol></details>
+<p class="muted small">A few sites block bookmark buttons with their own security settings. If nothing happens, use the extension, a screenshot, or copy and paste the listing text on the <a href="/#calculator">analyzer</a>.</p>
+</section>
+<section aria-labelledby="priv-h"><h2 id="priv-h">Privacy, in short</h2>
+<ul><li>It reads a page only when you click the button, and only the page you are looking at. It never runs in the background and never visits other pages.</li>
+<li>It does not collect, store or send your data anywhere. The numbers travel to our analyzer in the part of the address after <code>#</code>, which browsers never send to any server.</li>
+<li>No analytics, no ads, no tracking, no account. Permissions: <strong>activeTab</strong> and <strong>scripting</strong> only, so it cannot see any site until you click it.</li>
+<li>We do not scrape or crawl BizBuySell, Flippa or any other site. You open the listing; the extension reads what is on your screen.</li></ul>
+<p><a href="/extension/privacy/">Full extension privacy policy</a></p></section>"""
+page('/extension/', 'Free browser extension: import business listings | ' + NAME, 'Free Chrome, Edge and Firefox extension and Safari bookmark button: one click on a business-for-sale listing fills the Business Deal Analyzer. No account, no tracking.',
+     EXT_BODY % {'ver': json.loads((ROOT / 'extension' / 'manifest.json').read_text())['version']}, None, ('calc.js', 'import.js', 'common.js', 'extpage.js'))
+page('/extension/privacy/', 'Extension privacy policy | ' + NAME, 'Privacy policy for the Business Deal Analyzer browser extension and bookmark button: reads the page you click on, sends nothing, stores nothing.', """<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/extension/">Browser extension</a> › <span>Privacy</span></nav>
+<h1>Browser extension privacy policy</h1><p>Last updated December 8, 2026. Applies to the Business Deal Analyzer: Listing Import extension for Chrome, Edge and Firefox, and to the Import to Deal Analyzer bookmark button.</p>
+<h2>What it reads</h2><p>Only when you click the toolbar button (or tap the bookmark), it reads the visible text, main heading and address of the tab you are looking at. It uses the browser's <strong>activeTab</strong> permission, which allows this one read on that one tab after your click. It has no access to any site at any other time, does not run in the background, and never opens, crawls or reads other pages.</p>
+<h2>What it does with it</h2><p>The text is processed inside your browser to find figures such as asking price, revenue, cash flow, EBITDA, inventory, FF&amp;E, year established, employees, location and title. You can review and edit them. When you click <strong>Open in Deal Analyzer</strong>, those figures (not the page text) and the listing address are placed after the <code>#</code> in a businessdealanalyzer.com address. Browsers do not send that part of an address to any server, including ours. The bookmark button works the same way, passing the page text after the <code>#</code>.</p>
+<h2>What it does not do</h2><ul><li>No data is collected, stored, sold or shared. The extension has no storage, no account and makes no network requests.</li><li>No analytics, advertising, tracking or remote code. All code ships inside the extension and can be read in the download.</li><li>No scraping or crawling of any website.</li></ul>
+<h2>On businessdealanalyzer.com</h2><p>Once the analyzer opens, the <a href="/privacy/">site privacy policy</a> applies. The figures stay in your browser unless you choose to save a deal to a free account.</p>
+<h2>Contact</h2><p>Questions: <a href="mailto:daniel@drvstaffing.com">daniel@drvstaffing.com</a>.</p><p><a href="/extension/">Back to the extension page</a></p>""")
+
 page('/privacy/', 'Privacy | ' + NAME, 'How the Business Deal Analyzer handles your data: calculator inputs, optional free accounts, saved deals, alert preferences and cookies.', '''<h1>Privacy</h1>
 <p>Last updated December 8, 2026.</p>
 <h2>Using the calculators</h2><p>The calculators run in your browser. Numbers you type are not sent to us unless you choose to save a deal to your account. Deals saved without an account stay in your browser's local storage on that device until you delete them.</p>
@@ -252,7 +328,7 @@ page('/terms/', 'Terms | ' + NAME, 'Terms of use for the free Business Deal Anal
 (OUT / '404.html').write_text(head('Page not found | ' + NAME, 'Page not found.', '/404', None, True) + HEADER + '<main id="main"><h1>Page not found</h1><p><a href="/">Back to the analyzer</a></p></main>' + footer() + scripts('calc.js', 'common.js') + '</body></html>')
 
 # ---------- sitemap, robots, headers ----------
-urls = ['/'] + ['/%s/' % i['slug'] for i in INDUSTRIES] + ['/privacy/', '/terms/']
+urls = ['/'] + ['/%s/' % i['slug'] for i in INDUSTRIES] + ['/extension/', '/extension/privacy/', '/privacy/', '/terms/']
 lastmod = BUILD_DATE
 (OUT / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join('<url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n' % (BASE, u, lastmod) for u in urls) + '</urlset>\n')
 (OUT / 'robots.txt').write_text('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /account/\n\nSitemap: %s/sitemap.xml\n' % BASE)
