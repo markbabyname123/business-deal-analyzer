@@ -2,12 +2,12 @@
 Chrome and Edge share one zip (Edge Add-ons takes Chrome MV3 packages). Firefox gets its own manifest with a gecko id.
 Output: public/extension/*.zip (served on the site) and dist-ext/ (unpacked folders used by the tests)."""
 import json, shutil, zipfile, pathlib
-from PIL import Image, ImageDraw
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'extension'; OUT = ROOT / 'public' / 'extension'; UNPACKED = ROOT / 'ext-unpacked'
 TEAL = (18, 100, 92, 255)
 
 def icon(size):
+    from PIL import Image, ImageDraw   # only needed to redraw the icons (python tools/build_ext.py --icons); the site build uses the committed icons
     s = 4  # draw big, shrink smooth
     S = size * s; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     pad = int(S * (0.06 if size <= 32 else 0.08)); r = int(S * 0.22)
@@ -21,9 +21,16 @@ def icon(size):
     d.polygon([(ax - bw * 1.2, ay), (ax + bw * 0.5, ay), (ax + bw * 0.5, ay + bw * 1.7)], fill=(255, 255, 255, 255))
     return im.resize((size, size), Image.LANCZOS)
 
-def build():
-    (SRC / 'icons').mkdir(exist_ok=True)
-    for n in (16, 32, 48, 128): icon(n).save(SRC / 'icons' / ('icon%d.png' % n))
+SIZES = (16, 32, 48, 128)
+
+
+def build(redraw=False):
+    # Icons are committed. Redraw them only when asked or when one is missing, so the site build (and the scheduled
+    # GitHub refresh) needs no extra Python packages.
+    want = SIZES
+    if redraw or any(not (SRC / 'icons' / ('icon%d.png' % n)).exists() for n in want):
+        (SRC / 'icons').mkdir(exist_ok=True)
+        for n in want: icon(n).save(SRC / 'icons' / ('icon%d.png' % n))
     base = json.loads((SRC / 'manifest.json').read_text())
     variants = {
         'chrome': base,   # also used for Edge
@@ -48,4 +55,6 @@ def build():
         if (SRC / 'store' / f).exists(): shutil.copy(SRC / 'store' / f, OUT / f)
     return base['version']
 
-if __name__ == '__main__': print('extension', build())
+if __name__ == '__main__':
+    import sys
+    print('extension', build(redraw='--icons' in sys.argv))
