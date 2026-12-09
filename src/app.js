@@ -192,6 +192,7 @@
     busy = true; hideLinkHelp();
     if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch (e) { } }
     previewUrl = URL.createObjectURL(file);
+    ['shot-preview', 'found-img'].forEach(function (id) { var im = $(id); if (im) { im.hidden = false; if (!im.__ok) { im.__ok = 1; im.addEventListener('error', function () { im.hidden = true; }); } } });   // a HEIC photo cannot be shown by most browsers; hide the broken thumbnail rather than show alt text
     $('shot-preview').src = previewUrl; if ($('found-img')) $('found-img').src = previewUrl;
     $('shot-progress').hidden = false; $('shot-error').hidden = true; $('drop').hidden = true;   // the progress takes the drop zone's place, so it is always in view
     try { $('shot-progress').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { }
