@@ -185,16 +185,37 @@
   var busy = false, previewUrl = '';
   var KEYS3 = ['price', 'revenue', 'earnings'];
   function setProgress(stage, frac) { $('shot-stage').textContent = stage + '…'; $('shot-bar').value = Math.round(Math.max(0, Math.min(1, frac)) * 100); $('shot-pct').textContent = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%'; }
+  // ---- On-screen diagnostics: a short step trail and an error code, so a screenshot of a failure says which step broke ----
+  var BUILD = (document.querySelector('script[src*="/shot."]') || {}).src || '';
+  BUILD = (BUILD.match(/shot\.([0-9a-f]{6,})\.js/) || [0, 'dev'])[1].slice(0, 6);
+  var trail = [];
+  function env() {
+    var u = navigator.userAgent, m;
+    if ((m = u.match(/OS (\d+)[_.](\d+)[^)]*\) AppleWebKit/)) && /iPhone|iPad|iPod/.test(u)) return 'iOS ' + m[1] + '.' + m[2] + (/CriOS/.test(u) ? ' Chrome' : /FxiOS/.test(u) ? ' Firefox' : /GSA|FBAN|FBAV|Instagram|Line\//.test(u) ? ' in-app' : ' Safari');
+    if ((m = u.match(/Android (\d+)/))) return 'Android ' + m[1] + (/SamsungBrowser/.test(u) ? ' Samsung' : ' Chrome');
+    if (/Edg\//.test(u)) return 'Edge'; if (/Firefox\//.test(u)) return 'Firefox'; if (/Chrome\//.test(u)) return 'Chrome'; if (/Safari\//.test(u)) return 'Safari'; return 'other';
+  }
+  function diag(t, reset) {
+    if (reset) trail = []; trail.push(t); if (trail.length > 9) trail.splice(1, 1);
+    var el = $('shot-diag'); if (!el) return;
+    el.textContent = 'Check: ' + trail.join(' > ') + ' | ' + env() + ' | v' + BUILD; el.hidden = false;
+  }
+  var CODES = { E0: 'Something on this page failed to load.', E1: 'No photo came back from the picker.', E2: 'The photo could not be read from your phone.', E3: 'That file could not be opened as an image.', E4: 'The screenshot reader could not load.', E5: 'The screenshot reader took too long.', E6: 'The screenshot reader stopped while reading.', E7: 'No asking price, revenue or cash flow found in that image.' };
+  function showFail(code, msg) {
+    $('shot-err-code').textContent = code; $('shot-err-msg').textContent = msg || CODES[code] || CODES.E0;
+    $('shot-error').hidden = false; diag('ERROR ' + code);
+  }
+  function hideFail() { $('shot-error').hidden = true; }
   function handleImage(file, fromPicker) {
     selectMethod('shot', false);
     if (!file || !S || !(fromPicker && file.size > 0 && !/^(text|application)\//.test(file.type || '') || S.isImage(file))) { say('That file is not an image. Choose a screenshot or photo (PNG, JPG or iPhone HEIC), or use Paste text or Type numbers.'); return; }
     if (busy) { say('Still reading the first screenshot. One moment.'); return; }
-    busy = true; hideLinkHelp();
+    busy = true; hideLinkHelp(); diag('file ' + ((file.type || 'no-type').replace('image/', '')) + ' ' + (Math.round((file.size || 0) / 10240) / 100) + 'MB');
     if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch (e) { } }
     previewUrl = URL.createObjectURL(file);
     ['shot-preview', 'found-img'].forEach(function (id) { var im = $(id); if (im) { im.hidden = false; if (!im.__ok) { im.__ok = 1; im.addEventListener('error', function () { im.hidden = true; }); } } });   // a HEIC photo cannot be shown by most browsers; hide the broken thumbnail rather than show alt text
     $('shot-preview').src = previewUrl; if ($('found-img')) $('found-img').src = previewUrl;
-    $('shot-progress').hidden = false; $('shot-error').hidden = true; $('drop').hidden = true;   // the progress takes the drop zone's place, so it is always in view
+    $('shot-progress').hidden = false; hideFail(); $('drop').hidden = true;   // the progress takes the drop zone's place, so it is always in view
     try { $('shot-progress').scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { }
     setProgress('Opening your image', 0.02); say('Reading your screenshot on this device. Nothing is uploaded.');
     var merged = {}, notes = [];
@@ -202,17 +223,20 @@
       var d = I.extractDetailed(I.normalizeOcr(text));
       Object.keys(d).forEach(function (k) { if (k === 'notes') { d.notes.forEach(function (n) { if (notes.indexOf(n) < 0) notes.push(n); }); } else if (merged[k] == null) merged[k] = d[k]; });
       return pass >= 1 && KEYS3.every(function (k) { return merged[k] != null; });   // two reading passes always (a lone digit is easy to miss), a third only if a key number is still missing
-    }).then(function () {
+    }, diag).then(function () {
       busy = false; $('drop').hidden = false; $('shot-progress').hidden = true;
       if (!KEYS3.some(function (k) { return merged[k] != null; })) {
-        $('shot-error').hidden = false;
+        showFail('E7');
         say('We could not find the numbers in that image. Try a larger, sharper screenshot that shows the asking price and financials, or use Paste text or Type numbers.');
         return;
       }
+      diag('filled ' + KEYS3.filter(function (k) { return merged[k] != null; }).length + '/3');
       applyFound(merged, notes, 'your screenshot');
     }).catch(function (e) {
-      busy = false; $('drop').hidden = false; $('shot-progress').hidden = true; $('shot-error').hidden = false;
-      say((e && e.message ? e.message + ' ' : '') + 'The screenshot could not be read. Try Paste text or Type numbers instead.');
+      busy = false; $('drop').hidden = false; $('shot-progress').hidden = true;
+      var code = (e && e.code) || 'E6'; if (e && e.detail) diag('detail ' + e.detail); else if (e && !e.code && e.message) diag('detail ' + String(e.message).slice(0, 80));
+      showFail(code, e && e.code && e.message ? e.message : CODES[code]);
+      say((e && e.code && e.message ? e.message + ' ' : '') + 'The screenshot could not be read (error ' + code + '). Try Paste text or Type numbers instead.');
     });
   }
   if ($('drop') && S) {
@@ -220,11 +244,35 @@
     var drop = $('drop');
     // "Take a photo" only makes sense on phones and tablets; on a computer the camera input just opens a file picker (or nothing), so it stays hidden.
     try { if ((navigator.maxTouchPoints || 0) > 0 || (window.matchMedia && matchMedia('(pointer:coarse)').matches)) $('shot-cam').hidden = false; } catch (e) { }
-    $('shot-pick').onclick = function (e) { e.stopPropagation(); pickInput.value = ''; pickInput.click(); };
-    $('shot-cam').onclick = function (e) { e.stopPropagation(); camInput.value = ''; camInput.click(); };
-    drop.addEventListener('click', function (e) { if (e.target === drop || e.target.closest('.drop-h, .drop-sub')) { pickInput.value = ''; pickInput.click(); } });
-    drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickInput.value = ''; pickInput.click(); } });
-    [pickInput, camInput].forEach(function (inp) { inp.addEventListener('change', function () { if (inp.files && inp.files[0]) handleImage(inp.files[0], true); }); });
+    // The two buttons are <label for=...> elements: the browser itself opens the picker on the tap, which iPhones always allow.
+    // Everything else that opens the picker calls input.click() right inside the tap handler (no waiting first), which iPhones also allow.
+    var waiting = null;
+    function tapped(inp, how) {
+      inp.value = ''; hideFail(); diag('tap ' + how, true);
+      waiting = { inp: inp, at: Date.now(), left: false };
+    }
+    function openPicker(inp, how) { tapped(inp, how); try { inp.click(); } catch (e) { diag('click blocked'); showFail('E1', 'The photo picker did not open. Tap "Choose a screenshot or photo" again.'); } }
+    $('shot-pick').addEventListener('click', function (e) { e.stopPropagation(); tapped(pickInput, 'choose'); });
+    $('shot-cam').addEventListener('click', function (e) { e.stopPropagation(); tapped(camInput, 'camera'); });
+    [['shot-pick', pickInput, 'choose'], ['shot-cam', camInput, 'camera']].forEach(function (x) {
+      $(x[0]).addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPicker(x[1], x[2] + ' key'); } });
+    });
+    drop.addEventListener('click', function (e) { if (e.target === drop || e.target.closest('.drop-h, .drop-sub')) openPicker(pickInput, 'drop zone'); });
+    drop.addEventListener('keydown', function (e) { if (e.target === drop && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPicker(pickInput, 'drop zone key'); } });
+    // Tapping the "Screenshot" choice at the top opens the picker straight away (people expect it to do something).
+    $('tab-shot').addEventListener('click', function () { if (!busy) openPicker(pickInput, 'screenshot tab'); });
+    [pickInput, camInput].forEach(function (inp) {
+      inp.addEventListener('change', function () { waiting = null; if (inp.files && inp.files[0]) { diag('picked'); handleImage(inp.files[0], true); } else { diag('picker closed, no file'); } });
+      inp.addEventListener('cancel', function () { waiting = null; diag('picker cancelled'); });
+    });
+    // If the page comes back from the picker and no photo arrives, say so (E1) instead of doing nothing.
+    function back() {
+      if (!waiting || document.hidden) return; var w = waiting;
+      setTimeout(function () { if (waiting === w && !(w.inp.files && w.inp.files.length)) { waiting = null; diag('back, no file'); showFail('E1', 'No photo came back from the picker. If you picked one, try again or take a screenshot of it first.'); } }, 1500);
+    }
+    window.addEventListener('focus', function () { if (waiting && waiting.left) back(); });
+    window.addEventListener('blur', function () { if (waiting) { waiting.left = true; diag('picker open'); } });
+    document.addEventListener('visibilitychange', function () { if (!waiting) return; if (document.hidden) { waiting.left = true; diag('picker open'); } else back(); });
     ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
     ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
     drop.addEventListener('drop', function (e) { var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) handleImage(f); else say('Drop an image file (a screenshot or photo).'); });

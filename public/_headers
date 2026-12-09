@@ -8,7 +8,41 @@
 /data/*
   Cache-Control: public, max-age=300
 /ocr/*
-  Cache-Control: public, max-age=86400
+  Cache-Control: no-cache
+/*.html
+  Cache-Control: no-cache
+/style.css
+  Cache-Control: no-cache
+/calc.js
+  Cache-Control: no-cache
+/import.js
+  Cache-Control: no-cache
+/shot.js
+  Cache-Control: no-cache
+/common.js
+  Cache-Control: no-cache
+/app.js
+  Cache-Control: no-cache
+/account.js
+  Cache-Control: no-cache
+/style.a379a1a22d.css
+  Cache-Control: public, max-age=31536000, immutable
+/calc.62d075c5fb.js
+  Cache-Control: public, max-age=31536000, immutable
+/import.212ec63cf3.js
+  Cache-Control: public, max-age=31536000, immutable
+/shot.18c44fca9a.js
+  Cache-Control: public, max-age=31536000, immutable
+/common.5b2769e5fe.js
+  Cache-Control: public, max-age=31536000, immutable
+/app.84c26cdd01.js
+  Cache-Control: public, max-age=31536000, immutable
+/account.f2427f19bf.js
+  Cache-Control: public, max-age=31536000, immutable
+/ocr-ee1cd125f3/*
+  Cache-Control: public, max-age=31536000, immutable
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self' data: blob:
 /ocr/heic/*
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src data: blob:

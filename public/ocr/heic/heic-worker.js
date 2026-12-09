@@ -1,6 +1,6 @@
 /* Decodes an iPhone HEIC photo off the main page. libheif needs eval, so this worker runs under its own, narrower CSP (see /ocr/heic/* in _headers):
    it can load nothing from the network and the page itself keeps its strict policy. */
-importScripts('/ocr/heic/libheif-bundle.js');
+importScripts('libheif-bundle.js');   // relative: same versioned folder as this worker
 self.onmessage = function (e) {
   Promise.resolve(self.libheif()).then(function (lib) {
     var imgs = new lib.HeifDecoder().decode(new Uint8Array(e.data));

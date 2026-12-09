@@ -14,8 +14,24 @@ BUILD_DATE = (ROOT / 'data' / 'rates.json').exists() and json.loads((ROOT / 'dat
 
 if OUT.exists(): shutil.rmtree(OUT)
 OUT.mkdir()
-for f in ['style.css', 'calc.js', 'import.js', 'shot.js', 'common.js', 'app.js', 'account.js']: shutil.copy(ROOT / 'src' / f, OUT / f)
-shutil.copytree(ROOT / 'src' / 'ocr', OUT / 'ocr')   # self-hosted open-source OCR (Tesseract.js): runs in the visitor's browser, no third party
+import hashlib
+# Self-hosted open-source OCR (Tesseract.js): runs in the visitor's browser, no third party.
+# It lives in a folder named after a hash of its contents, so a phone or the Cloudflare edge can never mix old and new files.
+_oh = hashlib.sha256()
+for _f in sorted((ROOT / 'src' / 'ocr').rglob('*')):
+    if _f.is_file(): _oh.update(str(_f.relative_to(ROOT)).encode()); _oh.update(_f.read_bytes())
+OCRDIR = 'ocr-' + _oh.hexdigest()[:10]
+shutil.copytree(ROOT / 'src' / 'ocr', OUT / OCRDIR)
+shutil.copytree(ROOT / 'src' / 'ocr', OUT / 'ocr')   # old address, kept for any page still open from before
+# Scripts and styles get content-hashed names (app.1a2b3c4d5e.js) and are cached forever; the HTML is never cached,
+# so every visit picks up the newest code. Plain names are still written (uncached) for anything that links to them directly.
+ASSET = {}
+for f in ['style.css', 'calc.js', 'import.js', 'shot.js', 'common.js', 'app.js', 'account.js']:
+    data = (ROOT / 'src' / f).read_text()
+    if f == 'shot.js': data = data.replace('/ocr/', '/%s/' % OCRDIR)
+    stem, ext = f.rsplit('.', 1)
+    ASSET[f] = '%s.%s.%s' % (stem, hashlib.sha256(data.encode()).hexdigest()[:10], ext)
+    (OUT / f).write_text(data); (OUT / ASSET[f]).write_text(data)
 (OUT / 'data').mkdir()
 if (ROOT / 'data' / 'rates.json').exists(): shutil.copy(ROOT / 'data' / 'rates.json', OUT / 'data' / 'rates.json')
 if (ROOT / 'src' / 'og.png').exists(): shutil.copy(ROOT / 'src' / 'og.png', OUT / 'og.png')
@@ -42,10 +58,10 @@ def head(title, desc, path, extra_ld=None, noindex=False, js=()):
         '<title>%s</title><meta name="description" content="%s"><link rel="canonical" href="%s">%s'
         '<meta property="og:type" content="website"><meta property="og:site_name" content="%s"><meta property="og:title" content="%s"><meta property="og:description" content="%s"><meta property="og:url" content="%s"><meta property="og:image" content="%s/og.png">'
         '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="%s"><meta name="twitter:description" content="%s"><meta name="twitter:image" content="%s/og.png">'
-        '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">%s</head><body>') % (
-        esc(title), esc(desc), esc(url), robots, esc(NAME), esc(title), esc(desc), esc(url), BASE, esc(title), esc(desc), BASE, ld)
+        '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/%s">%s</head><body>') % (
+        esc(title), esc(desc), esc(url), robots, esc(NAME), esc(title), esc(desc), esc(url), BASE, esc(title), esc(desc), BASE, ASSET['style.css'], ld)
 
-def scripts(*names): return ''.join('<script src="/%s" defer></script>' % n for n in names)
+def scripts(*names): return ''.join('<script src="/%s" defer></script>' % ASSET.get(n, n) for n in names)
 
 def calc_block(preset):
     p = json.dumps(preset, separators=(',', ':')).replace('</', '<\\/')
@@ -57,15 +73,15 @@ def calc_block(preset):
 <button type="button" role="tab" class="method" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1"><strong>Paste text</strong><span>Copy the listing text and paste it in</span></button>
 <button type="button" role="tab" class="method" id="tab-type" aria-controls="panel-type" aria-selected="false" tabindex="-1"><strong>Type numbers</strong><span>Just three boxes. Nothing to upload</span></button>
 </div>
+<input type="file" id="shot-file" class="vh" accept="image/*" tabindex="-1" aria-hidden="true"><input type="file" id="shot-cam-file" class="vh" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
 <div id="panel-shot" class="panel" role="tabpanel" aria-labelledby="tab-shot">
 <div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop, paste or choose a screenshot of the listing">
 <strong class="drop-h">Drop or paste a screenshot of the listing</strong>
 <span class="drop-sub">Drag an image here, or press <kbd>Ctrl</kbd>+<kbd>V</kbd> (<kbd>Cmd</kbd>+<kbd>V</kbd> on a Mac) to paste one. On a phone, tap a button to pick a photo or take one.</span>
-<span class="row"><button type="button" class="btn big" id="shot-pick">Choose a screenshot or photo</button><button type="button" class="btn big ghost" id="shot-cam" hidden>Take a photo</button></span>
-<input type="file" id="shot-file" accept="image/*" hidden><input type="file" id="shot-cam-file" accept="image/*" capture="environment" hidden>
+<span class="row"><label for="shot-file" class="btn big" id="shot-pick" role="button" tabindex="0">Choose a screenshot or photo</label><label for="shot-cam-file" class="btn big ghost" id="shot-cam" role="button" tabindex="0" hidden>Take a photo</label></span>
 </div>
 <div id="shot-progress" class="shot-progress" hidden><img id="shot-preview" alt="Your screenshot" width="120"><div class="shot-info"><p id="shot-stage" class="shot-stage" role="status">Reading</p><progress id="shot-bar" max="100" value="0"></progress> <span id="shot-pct" class="muted">0%%</span><p class="muted small">Reading happens on your device. Nothing is uploaded.</p></div></div>
-<p id="shot-error" class="callout" hidden>We could not read numbers from that image. Try a larger, sharper screenshot that shows the asking price and the financials, or choose <strong>Paste text</strong> or <strong>Type numbers</strong> above.</p>
+<div id="shot-error" class="shot-fail" role="alert" hidden><p><strong id="shot-err-msg">We could not read that image.</strong></p><p class="small">Error code: <span class="code" id="shot-err-code">E0</span>. You can still use <strong>Paste text</strong> or <strong>Type numbers</strong> above, they always work.</p></div><p id="shot-diag" class="diag" hidden></p>
 <details class="more"><summary>How do I take a screenshot?</summary><ul><li><strong>iPhone:</strong> press the side button and volume up together.</li><li><strong>Android:</strong> press power and volume down together.</li><li><strong>Windows:</strong> press <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, drag over the listing, then paste here.</li><li><strong>Mac:</strong> press <kbd>Cmd</kbd>+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd>, drag over the listing, then paste here.</li></ul><p class="muted small">Include the asking price and the financial details (cash flow, revenue) in the picture.</p></details>
 </div>
 <div id="panel-text" class="panel" role="tabpanel" aria-labelledby="tab-text" hidden>
@@ -242,6 +258,13 @@ lastmod = BUILD_DATE
 (OUT / 'd252f4123a00cd250ca1311694aeca41.txt').write_text('d252f4123a00cd250ca1311694aeca41')  # IndexNow key file
 (OUT / 'googlea5fec50d95725a24.html').write_text('google-site-verification: googlea5fec50d95725a24.html\n')  # Search Console
 (OUT / '_routes.json').write_text('{"version":1,"include":["/","/api/*"],"exclude":[]}')  # Functions: old-address 301 on / and the API only
+# Cache rules: pages and plain-named files are always re-checked; hashed files never change, so they are kept for a year.
+# The OCR worker gets its own narrow CSP (it can load nothing from other sites; eval is allowed only inside the worker so older iPhones can run WebAssembly).
+CACHE_RULES = ''.join('/%s\n  Cache-Control: no-cache\n' % f for f in ASSET) + ''.join('/%s\n  Cache-Control: public, max-age=31536000, immutable\n' % v for v in ASSET.values()) + (
+    '/%(d)s/*\n  Cache-Control: public, max-age=31536000, immutable\n  ! Content-Security-Policy\n'
+    "  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self' data: blob:\n"
+    '/ocr/heic/*\n  ! Content-Security-Policy\n'
+    "  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src data: blob:\n") % {'d': OCRDIR}
 (OUT / '_headers').write_text('''/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
@@ -252,9 +275,8 @@ lastmod = BUILD_DATE
 /data/*
   Cache-Control: public, max-age=300
 /ocr/*
-  Cache-Control: public, max-age=86400
-/ocr/heic/*
-  ! Content-Security-Policy
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src data: blob:
-''')
+  Cache-Control: no-cache
+/*.html
+  Cache-Control: no-cache
+''' + CACHE_RULES)
 print('built', len(list(OUT.rglob('*.html'))), 'html pages; base', BASE)

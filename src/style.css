@@ -92,3 +92,10 @@ label.big .cap{display:block;font-size:16px}
 }
 @media (max-width:640px){.found-card img{max-height:110px;width:auto;max-width:100%}.found-card{padding:10px}}
 .after-live{margin-top:14px}
+/* File inputs stay in the page (not display:none) so iPhones open the photo picker from the label tap. */
+.vh{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;clip-path:inset(50%)!important;border:0!important;opacity:0;white-space:nowrap}
+.drop{position:relative}
+label.btn{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.diag{font:12px/1.4 ui-monospace,Menlo,monospace;color:#5b6770;margin:8px 0 0;word-break:break-word}
+.shot-fail{border-left:4px solid #b42318;background:#fef3f2;padding:10px 12px;border-radius:8px;margin:10px 0}
+.shot-fail .code{font-weight:700;font-family:ui-monospace,Menlo,monospace}

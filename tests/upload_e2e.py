@@ -13,6 +13,7 @@ CASES = [  # (label, file, button, expected key numbers, may-fail-reason)
  ('Camera photo EXIF-rotated (portrait) via Take a photo', P + 'cam_exif6.jpg', '#shot-cam', 'bbs_phone'),
  ('HEIC photo via Take a photo', P + 'cam.heic', '#shot-cam', 'bbs_phone'),
  ('Retina-size PNG (2880px) via Choose button', P + 'retina.png', '#shot-pick', 'bbs_desktop'),
+ ('Phone screenshot via the Screenshot choice at the top', S + 'bbs_phone.png', '#tab-shot', 'bbs_phone'),
  ('Small low-res JPEG via Choose button', P + 'small.jpg', '#shot-pick', 'bbs_desktop'),
 ]
 passed = failed = 0
@@ -39,7 +40,7 @@ def run(pw, engine, name, ctxargs, touch):
             ok(cam_visible == touch, tag + f': Take a photo button {"shown" if touch else "hidden"} on this device type')
             if not cam_visible: ctx.close(); continue
         try:
-            with pg.expect_file_chooser(timeout=5000) as fc: pg.click(btn)
+            with pg.expect_file_chooser(timeout=5000) as fc: (pg.tap(btn) if touch else pg.click(btn))
             ok(True, tag + ': file chooser opens')
             fc.value.set_files(f)
         except Exception as e:
@@ -57,8 +58,21 @@ def run(pw, engine, name, ctxargs, touch):
         ok(seen, tag + ': progress shown')
         ok(good, tag + f': boxes filled correctly in {dt:.0f}s', f'got {got} want { {k: e[k] for k in ["price","revenue","earnings"]} } status={pg.inner_text("#status")[:160]!r}')
         if errs or fails: print('   console/network problems:', errs[:3], fails[:3])
+        ok(pg.locator('#shot-diag').is_visible() and 'filled 3/3' in pg.inner_text('#shot-diag'), tag + ': on-screen check line shows the steps', pg.inner_text('#shot-diag') if pg.locator('#shot-diag').count() else '')
+        ctx.close()
+    # error codes are visible on screen
+    for f, code in [('/tmp/bda_bad.jpg', 'E3'), ('/tmp/bda_blank.png', 'E7')]:
+        ctx = b.new_context(**ctxargs); pg = ctx.new_page(); pg.goto(BASE + '/#calculator', wait_until='networkidle')
+        with pg.expect_file_chooser(timeout=5000) as fc: (pg.tap('#shot-pick') if touch else pg.click('#shot-pick'))
+        fc.value.set_files(f)
+        for _ in range(240):
+            if pg.locator('#shot-error').is_visible(): break
+            time.sleep(0.25)
+        ok(pg.locator('#shot-error').is_visible() and pg.inner_text('#shot-err-code') == code, f'[{name}] bad file shows error code {code} on screen', pg.inner_text('#shot-diag'))
         ctx.close()
     b.close()
+open('/tmp/bda_bad.jpg', 'wb').write(b'not really a picture' * 50)
+from PIL import Image as _I; _I.new('RGB', (900, 600), 'white').save('/tmp/bda_blank.png')
 with sync_playwright() as pw:
     if ONLY in ('all', 'chromium'):
         run(pw, 'chromium', 'desktop chrome', {'viewport': {'width': 1280, 'height': 900}}, False)
