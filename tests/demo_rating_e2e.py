@@ -24,6 +24,15 @@ TIERS = [('Amazing Deal', '160000'), ('Good Deal', '112000'), ('OK Deal', '85000
 def setv(pg, vals):
     for k, v in vals.items():
         pg.fill('#' + k, v); pg.dispatch_event('#' + k, 'input')
+def wait_price(pg, val='850,000', timeout=6):
+    # poll from Python: page.wait_for_function evals a string, which the site's CSP (no unsafe-eval) forbids on the live site
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            if pg.locator('#price').count() and pg.input_value('#price') == val: return True
+        except Exception: pass
+        time.sleep(0.1)
+    raise AssertionError('price never became ' + val)
 def tier_row(pg):
     return pg.inner_text('#rating .rating-pill')
 with sync_playwright() as p:
@@ -73,7 +82,7 @@ with sync_playwright() as p:
         ok(all(x in sc for x in ('Debt coverage (DSCR)', 'Monthly cash flow', 'SBA 7(a) loan payment', 'Price / cash flow multiple', 'Deal Rating')), T + ' scorecard: DSCR, monthly cash flow, SBA payment, multiple, Deal Rating', sc)
         ok(pg.inner_text('#demo-score .verdict strong') in ('Bad Deal', 'OK Deal', 'Good Deal', 'Amazing Deal'), T + ' demo scorecard shows a Deal Rating tier', pg.inner_text('#demo-score .verdict strong'))
         ok('DSCR' in pg.inner_text('#demo-why') and all(s.lower() in pg.inner_text('#demo .demo-disclaimer').lower() for s in DISC), T + ' demo shows rating reason + disclaimer')
-        pg.wait_for_function("document.getElementById('price').value === '850,000'", timeout=4000)
+        wait_price(pg)
         ok([pg.input_value('#revenue'), pg.input_value('#earnings')] == ['1,420,000', '310,000'], T + ' live calculator auto-filled with the sample')
         ok(pg.locator('#sample-banner').is_visible() and 'Sample listing loaded' in pg.inner_text('#sample-banner') and 'edit any number or' in pg.inner_text('#sample-banner'), T + ' sample banner visible')
         time.sleep(1.0)
@@ -88,9 +97,9 @@ with sync_playwright() as p:
         ok('Enter asking price' in pg.inner_text('#results'), T + ' calculator asks for the user\'s own numbers after clearing')
         # popup button also runs it
         pg.click('.demo-toggle') if not pg.locator('#demo').is_visible() else None
-        pg.click('#demo-popup-btn'); pg.wait_for_function("document.getElementById('price').value === '850,000'", timeout=6000)
+        pg.click('#demo-popup-btn'); wait_price(pg)
         ok(True, T + ' simulated "Import to Deal Analyzer" button runs the demo too')
-        pg.goto(BASE + '/?demo=1', wait_until='networkidle'); pg.wait_for_function("document.getElementById('price').value === '850,000'", timeout=4000)
+        pg.goto(BASE + '/?demo=1', wait_until='networkidle'); wait_price(pg)
         ok(pg.locator('#sample-banner').is_visible() and '?demo' not in pg.url, T + ' /?demo=1 loads the sample in the full calculator')
         # ---------- extension page ----------
         pg.goto(BASE + '/extension/', wait_until='networkidle')
@@ -102,7 +111,7 @@ with sync_playwright() as p:
         ok(pg.get_attribute('#demo-open', 'href') == '/?demo=1' and 'Open this sample in the full calculator' in pg.inner_text('#demo-open'), T + ' /extension/ Open this sample in the full calculator -> /?demo=1')
         ok(pg.evaluate('document.documentElement.scrollWidth') <= vp['width'] + 1, T + ' /extension/ demo: no horizontal overflow')
         pg.locator('#demo').screenshot(path=f'/tmp/bda_demo_{name.split()[0]}.png')
-        pg.click('#demo-open'); pg.wait_for_function("document.getElementById('price') && document.getElementById('price').value === '850,000'", timeout=6000)
+        pg.click('#demo-open'); wait_price(pg)
         ok(pg.url.rstrip('/').endswith(BASE.split('//')[1].split('/')[0]) or '#calculator' in pg.url, T + ' open-in-calculator lands on / with the sample loaded')
         ok(errs == [], T + ' no console errors (incl. CSP)', errs[:3])
         ctx.close()
