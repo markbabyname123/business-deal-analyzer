@@ -50,6 +50,8 @@ def footer():
             'Not affiliated with BizBuySell, Flippa or any marketplace. Treasury data: US Department of the Treasury. '
             '<a href="https://chromewebstore.google.com/detail/business-deal-analyzer-li/poecomooaaiijgoipekeiibfbjgfcgkb" target="_blank" rel="noopener">Add to Chrome (Free)</a> · <a href="/extension/">Extension &amp; bookmark button</a> · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></p></footer>') % links
 
+GA_TAG = ('<script async src="https://www.googletagmanager.com/gtag/js?id=G-LKMJJCFH9L"></script>'
+          "<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-LKMJJCFH9L');</script>")
 def head(title, desc, path, extra_ld=None, noindex=False, js=()):
     url = BASE + path
     ld = ''.join('<script type="application/ld+json">%s</script>' % json.dumps(x, separators=(',', ':')).replace('</', '<\\/') for x in (extra_ld or []))
@@ -58,7 +60,7 @@ def head(title, desc, path, extra_ld=None, noindex=False, js=()):
         '<title>%s</title><meta name="description" content="%s"><link rel="canonical" href="%s">%s'
         '<meta property="og:type" content="website"><meta property="og:site_name" content="%s"><meta property="og:title" content="%s"><meta property="og:description" content="%s"><meta property="og:url" content="%s"><meta property="og:image" content="%s/og.png">'
         '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="%s"><meta name="twitter:description" content="%s"><meta name="twitter:image" content="%s/og.png">'
-        '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/%s">%s</head><body>') % (
+        '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/%s">%s' + GA_TAG + '</head><body>') % (
         esc(title), esc(desc), esc(url), robots, esc(NAME), esc(title), esc(desc), esc(url), BASE, esc(title), esc(desc), BASE, ASSET['style.css'], ld)
 
 def scripts(*names): return ''.join('<script src="/%s" defer></script>' % ASSET.get(n, n) for n in names)
@@ -68,12 +70,14 @@ def calc_block(preset):
     return '''<script type="application/json" id="preset">%s</script>
 <section id="calculator" aria-labelledby="calc-h"><h2 id="calc-h">1. Add your deal: pick the easiest way</h2>
 <p class="muted">Choose one. Each fills the same boxes in step 2, and the results update as you go. Your screenshot, text and numbers stay in your browser.</p>
-<div class="methods" role="tablist" aria-label="How do you want to add the deal?">
+<div class="methods">
+<a class="method method-ext" id="ext-option" href="https://chromewebstore.google.com/detail/business-deal-analyzer-li/poecomooaaiijgoipekeiibfbjgfcgkb" target="_blank" rel="noopener"><strong>1-Click Chrome Extension (Fastest)</strong><span>Import listings in 1 click from sites like BizBuySell, Flippa, and more</span></a>
+<div class="method-tabs" role="tablist" aria-label="How do you want to add the deal?">
 <button type="button" role="tab" class="method" id="tab-shot" aria-controls="panel-shot" aria-selected="true"><strong>Screenshot</strong><span>Drop, paste or take a photo of the listing</span></button>
 <button type="button" role="tab" class="method" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1"><strong>Paste text</strong><span>Copy the listing text and paste it in</span></button>
 <button type="button" role="tab" class="method" id="tab-type" aria-controls="panel-type" aria-selected="false" tabindex="-1"><strong>Type numbers</strong><span>Just three boxes. Nothing to upload</span></button>
 </div>
-<p class="ext-cta">Looking at listings on a computer? <a href="https://chromewebstore.google.com/detail/business-deal-analyzer-li/poecomooaaiijgoipekeiibfbjgfcgkb" target="_blank" rel="noopener">Add the free Chrome extension</a>: one click on a listing fills these boxes. <a href="/extension/">Setup and bookmark button</a></p>
+</div>
 <input type="file" id="shot-file" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true"><input type="file" id="shot-cam-file" class="vh" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
 <div id="panel-shot" class="panel" role="tabpanel" aria-labelledby="tab-shot">
 <div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop, paste or choose a screenshot of the listing">
@@ -332,7 +336,7 @@ CACHE_RULES = ''.join('/%s\n  Cache-Control: no-cache\n' % f for f in ASSET) + '
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.googletagmanager.com; worker-src 'self'; style-src 'self'; img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' data: blob: https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
 /api/*
   Cache-Control: no-store
 /data/*

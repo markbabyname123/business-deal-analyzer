@@ -30,7 +30,12 @@ with sync_playwright() as p:
         pg.goto(BASE + '/#calculator', wait_until='networkidle')
         ok(pg.locator('header nav a[href="/extension/"]').count() == 1, T + ' nav has the extension link')
         ok(pg.locator('footer a[href="' + CWS + '"][target="_blank"]').inner_text() == 'Add to Chrome (Free)', T + ' footer link "Add to Chrome (Free)" -> Chrome Web Store')
-        ok(pg.locator('.ext-cta a[href="' + CWS + '"][target="_blank"]').is_visible(), T + ' calculator banner -> Chrome Web Store')
+        ok(pg.locator('#ext-option[href="' + CWS + '"][target="_blank"]').is_visible() and 'noopener' in (pg.get_attribute('#ext-option', 'rel') or '') and '1-Click Chrome Extension (Fastest)' in pg.inner_text('#ext-option') and 'BizBuySell, Flippa' in pg.inner_text('#ext-option'), T + ' "1-Click Chrome Extension (Fastest)" card (BizBuySell, Flippa) -> Chrome Web Store, new tab')
+        ok(pg.locator('.ext-cta').count() == 0, T + ' no duplicate extension banner beside the options row')
+        vis = pg.evaluate("() => [...document.querySelectorAll('.methods .method')].map(e=>{const r=e.getBoundingClientRect();return [Math.round(r.top),Math.round(r.left),e.id]}).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2])")
+        want = ['ext-option', 'tab-shot'] if name == 'desktop' else ['tab-shot', 'ext-option']
+        ok(vis[:2] == want, T + (' desktop: extension card first, before Screenshot' if name == 'desktop' else ' mobile: Screenshot first, extension card below'), vis)
+        ok(pg.evaluate("document.documentElement.innerHTML.includes('G-LKMJJCFH9L')"), T + ' GA4 tag G-LKMJJCFH9L present')
         ok(pg.evaluate('document.documentElement.scrollWidth') <= pg.viewport_size['width'] + 1, T + ' calculator: no horizontal overflow with the new nav link')
         pg.locator('header nav a[href="/extension/"]').click(); pg.wait_for_load_state('networkidle')
         ok(pg.url.endswith('/extension/') and 'Get the free browser extension' in pg.inner_text('h1'), T + ' nav link opens the extension page')

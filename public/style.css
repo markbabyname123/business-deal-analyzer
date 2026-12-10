@@ -117,3 +117,16 @@ label.btn{cursor:pointer;display:inline-flex;align-items:center;justify-content:
 .shot-wide{width:100%;height:auto;border:1px solid #cfd8dc;border-radius:10px}
 .lead{font-size:18px}
 @media (max-width:640px){.ext-dl .btn{width:100%;text-align:center}}
+
+/* ---- 1-Click Chrome Extension option: first on desktop, right after Screenshot on mobile ---- */
+.method-tabs{display:contents}
+.methods{grid-template-columns:repeat(4,1fr)}
+a.method{text-decoration:none}
+.method-ext{position:relative;background:#12645c;border-color:#12645c;color:#fff}
+.method-ext strong{color:#fff}.method-ext span{color:#e3f1ef}
+.method-ext:hover{background:#0e4f49;border-color:#0e4f49}
+.method-ext:focus-visible{outline:3px solid #f2a900;outline-offset:2px}
+@media (max-width:768px){
+  .methods{grid-template-columns:1fr}
+  #tab-shot{order:1}#ext-option{order:2}#tab-text{order:3}#tab-type{order:4}
+}
