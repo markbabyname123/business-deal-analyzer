@@ -24,6 +24,18 @@
 
   function tr(cells, th) { var r = document.createElement('tr'); cells.forEach(function (c) { var td = document.createElement(th ? 'th' : 'td'); td.textContent = c; r.append(td); }); return r; }
 
+  function renderRating(m) {
+    var r = m && !m.error ? C.rate(m) : null;
+    ['rating', 'rating-live'].forEach(function (id) {
+      var box = $(id); if (!box) return;
+      if (!r) { box.replaceChildren(); box.removeAttribute('data-tier'); return; }
+      box.setAttribute('data-tier', r.tier);
+      var pill = document.createElement('span'); pill.className = 'rating-pill rating-' + r.tier; pill.textContent = r.label;
+      var lab = document.createElement('span'); lab.className = 'rating-cap'; lab.textContent = 'Deal rating';
+      var why = document.createElement('span'); why.className = 'rating-why'; why.textContent = r.why;
+      box.replaceChildren(lab, pill, why);
+    });
+  }
   function calc() {
     var a = read();
     // Asking price and cash flow are needed for results; until they are typed, show what to enter instead of numbers.
@@ -31,28 +43,36 @@
     if (need.length) {
       var msg = 'Enter ' + need.join(' and ') + ' to see results.';
       last = { error: msg };
-      var pm = document.createElement('p'); pm.className = 'need'; pm.textContent = msg; $('results').replaceChildren(pm);
+      var pm = document.createElement('p'); pm.className = 'need'; pm.textContent = msg; $('results').replaceChildren(pm); renderRating(null);
       $('projection').replaceChildren(); $('amort').replaceChildren(); $('risk').textContent = '';
       if ($('live')) { var lp = document.createElement('p'); lp.className = 'need'; lp.textContent = msg; $('live').replaceChildren(lp); }
       return;
     }
     if (!isFinite(a.revenue) && String($('revenue').value).trim() === '') a.revenue = 0;   // revenue is optional: margin shows N/A until it is typed
     var m = C.model(a); last = m;
-    if (m.error) { $('results').textContent = m.error; $('projection').replaceChildren(); $('amort').replaceChildren(); $('risk').textContent = ''; if ($('live')) $('live').textContent = m.error; return; }
-    var rows = [['Annual cash after debt', F.money(m.cash)], ['Monthly debt payment', F.money(m.monthly)], ['Total cash invested', F.money(m.equity)],
-      ['Cash-on-cash return', isFinite(m.cashOnCash) ? F.ratio(m.cashOnCash) + '%' : 'N/A'], ['Debt coverage (DSCR)', isFinite(m.dscr) ? F.ratio(m.dscr) + 'x' : 'N/A'],
-      ['Price / earnings', isFinite(m.priceToEarnings) ? F.ratio(m.priceToEarnings) + 'x' : 'N/A'], ['Earnings margin', isFinite(m.margin) ? F.ratio(m.margin) + '%' : 'N/A'],
-      ['Assumed valuation', F.money(m.valuation)], ['Stress cash flow', F.money(m.downside)], ['Target-return offer ceiling', F.money(m.maxOffer)],
-      ['Payback years', isFinite(m.payback) ? F.ratio(m.payback) : 'N/A']];
+    if (m.error) { renderRating(null); $('results').textContent = m.error; $('projection').replaceChildren(); $('amort').replaceChildren(); $('risk').textContent = ''; if ($('live')) $('live').textContent = m.error; return; }
+    var rows = [['Annual cash after debt', F.money(m.cash), 'Yearly cash left over after loan payments'],
+      ['Monthly debt payment', F.money(m.monthly), 'Combined monthly bank (SBA) loan and seller-note payments'],
+      ['Total cash invested', F.money(m.equity), 'Upfront cash needed: down payment, closing costs and working capital'],
+      ['Cash-on-cash return', isFinite(m.cashOnCash) ? F.ratio(m.cashOnCash) + '%' : 'N/A', 'Annual cash after debt divided by total cash invested'],
+      ['Debt coverage (DSCR)', isFinite(m.dscr) ? F.ratio(m.dscr) + 'x' : 'N/A', 'Cash flow divided by annual debt payments (SBA lenders usually want 1.25x or more)'],
+      ['Price / earnings', isFinite(m.priceToEarnings) ? F.ratio(m.priceToEarnings) + 'x' : 'N/A', 'Years of annual earnings you are paying at this price'],
+      ['Earnings margin', isFinite(m.margin) ? F.ratio(m.margin) + '%' : 'N/A', 'Share of annual revenue kept as earnings'],
+      ['Assumed valuation', F.money(m.valuation), 'Estimated value: annual earnings times the assumed earnings multiple'],
+      ['Stress cash flow', F.money(m.downside), 'Annual cash after debt if revenue drops by the stress percentage (costs held fixed)'],
+      ['Target-return offer ceiling', F.money(m.maxOffer), 'Highest price that still earns your target cash-on-cash return'],
+      ['Payback years', isFinite(m.payback) ? F.ratio(m.payback) : 'N/A', 'Years of cash after debt needed to earn back your upfront cash']];
     m.rows = rows;
     if ($('live')) {
       var lv = [['Cash left after loan payments, per year', F.money(m.cash)], ['Cash-on-cash return', isFinite(m.cashOnCash) ? F.ratio(m.cashOnCash) + '%' : 'N/A'], ['Debt coverage', isFinite(m.dscr) ? F.ratio(m.dscr) + 'x' : 'N/A']];
       $('live').replaceChildren.apply($('live'), lv.map(function (r) { var b = document.createElement('div'); b.className = 'livebox'; b.textContent = r[0]; var t = document.createElement('strong'); t.textContent = r[1]; b.append(t); return b; }));
     }
     $('results').replaceChildren.apply($('results'), rows.map(function (r) {
-      var b = document.createElement('div'); b.className = 'metric'; b.textContent = r[0]; var t = document.createElement('strong'); t.textContent = r[1]; b.append(t); return b;
+      var b = document.createElement('div'); b.className = 'metric'; b.textContent = r[0]; var t = document.createElement('strong'); t.textContent = r[1]; b.append(t);
+      var d = document.createElement('span'); d.className = 'metric-desc'; d.textContent = r[2]; b.append(d); return b;
     }));
     $('risk').textContent = m.notes.join(' ');
+    renderRating(m);
     $('projection').replaceChildren.apply($('projection'), m.projection.map(function (p) { return tr([p.year, F.money(p.revenue), F.money(p.cash)]); }));
     $('amort').replaceChildren.apply($('amort'), m.amort.map(function (p) { return tr([p.year, F.money(p.payment), F.money(p.interest), F.money(p.principal), F.money(p.balance)]); }));
   }
@@ -112,6 +132,7 @@
   var LABELS3 = { price: 'purchase price', revenue: 'revenue', earnings: 'earnings / cash flow', multiple: 'earnings multiple' };
   // Put what was found into the same boxes whichever way it was added, then ask the visitor to check it.
   function applyFound(found, notes, source) {
+    if ($('sample-banner')) $('sample-banner').hidden = true;
     var names = [], missing = [], keys = ['price', 'revenue', 'earnings'];
     if ($('found-img')) $('found-img').hidden = true;   // shown again only for screenshot imports
     keys.concat(['multiple']).forEach(function (k) {
@@ -444,6 +465,34 @@
   }
   window.addEventListener('hashchange', importFromHash);
 
+  // ---- Sample listing (the "1-Click Import" demo on the home page, and /?demo=1) ----
+  // Illustrative example only. Fills the same boxes an imported listing would, with example SBA 7(a)-style loan terms.
+  var SAMPLE = { title: 'Example: Established Commercial HVAC Service Business', price: 850000, revenue: 1420000, earnings: 310000, inventory: 45000, established: 2014, basis: 'SDE / owner benefit' };
+  function loadSample() {
+    selectMethod('type', false);
+    setVals(defaults); setVals({ down: 10, rate: 10.5, term: 10, salary: 120000 });
+    if ($('deal-name')) $('deal-name').value = SAMPLE.title;
+    if ($('url')) $('url').value = '';
+    applyFound({ price: SAMPLE.price, revenue: SAMPLE.revenue, earnings: SAMPLE.earnings, inventory: SAMPLE.inventory, established: SAMPLE.established, basis: SAMPLE.basis }, ['This is an illustrative example, not a real listing.'], 'the sample listing');
+    if ($('key-h')) $('key-h').textContent = '2. Sample listing loaded. Your three key numbers';
+    if ($('sample-banner')) $('sample-banner').hidden = false;
+    var kn = $('key-numbers'); if (kn) kn.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  function clearSample() {
+    setVals(defaults);
+    ['price', 'revenue', 'earnings'].forEach(function (k) { $(k).value = ''; $(k).classList.remove('found'); lastGood[k] = ''; var h = $('hint-' + k); if (h) { h.textContent = ''; h.className = 'hint'; } });
+    EXTRA.forEach(function (x) { var el = $('x-' + x[0]), lab = el && el.closest('label'); if (el) { el.value = ''; if (lab) lab.hidden = true; } });
+    if ($('found-card')) $('found-card').hidden = true;
+    if ($('deal-name')) $('deal-name').value = '';
+    if ($('sample-banner')) $('sample-banner').hidden = true;
+    if ($('key-h')) $('key-h').textContent = '2. Your three key numbers';
+    if ($('example-note')) $('example-note').hidden = true;
+    say('Sample cleared. Type your own asking price, revenue and cash flow below, or use a screenshot or pasted text.');
+    calc(); $('price').focus({ preventScroll: true });
+  }
+  if ($('sample-clear')) $('sample-clear').onclick = clearSample;
+  window.BDA.loadSample = loadSample;
+
   // Bookmark button setup: the draggable link carries the javascript: code; clicking it here only explains what to do.
   (function () {
     var bm = $('bookmarklet'); if (!bm || !I.bookmarkletSource) return;
@@ -542,7 +591,7 @@
     if (!last || last.error) { $('save-msg').textContent = 'Fix the inputs before exporting.'; return; }
     var rows = [['Business Acquisition Deal Analyzer export'], ['Earnings basis', $('basis').value], ['Listing URL', $('url').value], [], ['Inputs']];
     SPECS.forEach(function (s) { rows.push([s[1], $(s[0]).value]); });
-    rows.push([], ['Results']); last.rows.forEach(function (r) { rows.push(r); });
+    rows.push([], ['Results']); last.rows.forEach(function (r) { rows.push(r.slice(0, 2)); });
     rows.push([], ['Five-year projection'], ['Year', 'Revenue', 'Cash after debt']); last.projection.forEach(function (p) { rows.push([p.year, Math.round(p.revenue), Math.round(p.cash)]); });
     rows.push([], ['Loan amortization (bank + seller note)'], ['Year', 'Payments', 'Interest', 'Principal', 'Ending balance']); last.amort.forEach(function (p) { rows.push([p.year, Math.round(p.payment), Math.round(p.interest), Math.round(p.principal), Math.round(p.balance)]); });
     rows.push([], ['Educational estimates only. Not financial advice.']);
@@ -566,4 +615,5 @@
   window.BDA.getModel = function () { return last; };
   calc(); renderSaved();
   importFromHash();
+  if (qs.get('demo') === '1') { try { history.replaceState(null, '', location.pathname + '#calculator'); } catch (e) { } loadSample(); }
 })();

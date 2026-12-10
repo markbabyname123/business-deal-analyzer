@@ -60,4 +60,28 @@ ok(C.model({ ...base, price: -5 }).error, 'negative price rejected'); ok(C.model
 ok(!C.model({ ...base, down: 100 }).error, 'all-cash deal ok'); near(C.model({ ...base, down: 100 }).monthly, 0, 1e-9, 'all cash no payment');
 ok(Number.isNaN(C.model({ ...base, down: 100 }).dscr), 'DSCR undefined with no debt');
 ok(C.model({ ...base, earnings: -1000 }).notes.some(n => /Negative/.test(n)), 'negative cash flag');
+
+// ---- Deal rating tiers (Bad / OK / Good / Amazing) ----
+const rt = (o) => C.rate(C.model({ ...base, ...o }));
+// price 400k, 20% down, 10% / 10y: monthly ~4,229 -> annual debt ~50.7k. Equity = 80k + 5k + 10k = 95k.
+const T = {
+  amazing: rt({ price: 400000, revenue: 900000, earnings: 160000 }),   // DSCR ~3.2, CoC ~115%, 2.5x
+  good: rt({ price: 400000, revenue: 900000, earnings: 112000 }),      // DSCR ~2.2, CoC ~65%, 3.57x
+  ok: rt({ price: 400000, revenue: 900000, earnings: 85000 }),         // DSCR ~1.68 but 4.7x multiple -> not Good
+  bad: rt({ price: 400000, revenue: 900000, earnings: 45000 })         // negative cash after debt
+};
+ok(T.amazing.tier === 'amazing' && T.amazing.label === 'Amazing Deal', 'rating: Amazing Deal');
+ok(T.good.tier === 'good' && T.good.label === 'Good Deal', 'rating: Good Deal');
+ok(T.ok.tier === 'ok' && T.ok.label === 'OK Deal', 'rating: OK Deal');
+ok(T.bad.tier === 'bad' && T.bad.label === 'Bad Deal', 'rating: Bad Deal');
+ok(/DSCR/.test(T.good.why) && /cash-on-cash/.test(T.good.why) && /earnings/.test(T.good.why), 'rating: one-line reason cites DSCR, cash-on-cash and the multiple');
+ok(/Weak because/.test(T.bad.why) && /Held back from Good/.test(T.ok.why), 'rating: bad/ok reasons explain the tier');
+// Exact thresholds
+const edge = (dscr, coc, mult) => C.rate({ cash: 1, monthly: 1, dscr, cashOnCash: coc, priceToEarnings: mult, equity: 1 }).tier;
+ok(edge(1.6, 35, 3.0) === 'amazing' && edge(1.59, 35, 3.0) === 'good' && edge(1.6, 34, 3.0) === 'good' && edge(1.6, 35, 3.01) === 'good', 'rating: Amazing boundaries (1.6x, 35%, 3.0x)');
+ok(edge(1.35, 20, 3.75) === 'good' && edge(1.34, 20, 3.75) === 'ok' && edge(1.35, 19, 3.75) === 'ok' && edge(1.35, 20, 3.76) === 'ok', 'rating: Good boundaries (1.35x, 20%, 3.75x)');
+ok(edge(1.15, 10, 4) === 'ok' && edge(1.14, 10, 4) === 'bad' && edge(1.5, 10, 5.01) === 'bad' && edge(1.5, 4, 3) === 'bad', 'rating: OK floor 1.15x; Bad when overpriced (>5x) or weak return (<5%)');
+ok(C.rate({ cash: -1, monthly: 1, dscr: 2, cashOnCash: 50, priceToEarnings: 2, equity: 1 }).tier === 'bad', 'rating: negative cash flow is always Bad');
+ok(rt({ down: 100 }).tier !== undefined && C.rate(C.model({ ...base, price: -5 })) === null, 'rating: all-cash deal rated, invalid input gives no rating');
+ok(/not financial, legal, or investment advice/i.test(C.RATING_DISCLAIMER) && /customer concentration, leases, working capital, taxes/.test(C.RATING_DISCLAIMER), 'rating: disclaimer text');
 console.log(`calc tests: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

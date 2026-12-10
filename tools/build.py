@@ -26,7 +26,7 @@ shutil.copytree(ROOT / 'src' / 'ocr', OUT / 'ocr')   # old address, kept for any
 # Scripts and styles get content-hashed names (app.1a2b3c4d5e.js) and are cached forever; the HTML is never cached,
 # so every visit picks up the newest code. Plain names are still written (uncached) for anything that links to them directly.
 ASSET = {}
-for f in ['style.css', 'calc.js', 'import.js', 'shot.js', 'common.js', 'app.js', 'account.js', 'extpage.js']:
+for f in ['style.css', 'calc.js', 'import.js', 'shot.js', 'common.js', 'app.js', 'account.js', 'extpage.js', 'demo.js']:
     data = (ROOT / 'src' / f).read_text()
     if f == 'shot.js': data = data.replace('/ocr/', '/%s/' % OCRDIR)
     stem, ext = f.rsplit('.', 1)
@@ -65,9 +65,56 @@ def head(title, desc, path, extra_ld=None, noindex=False, js=()):
 
 def scripts(*names): return ''.join('<script src="/%s" defer></script>' % ASSET.get(n, n) for n in names)
 
-def calc_block(preset):
+CWS_URL = 'https://chromewebstore.google.com/detail/business-deal-analyzer-li/poecomooaaiijgoipekeiibfbjgfcgkb'
+def demo_block(mode):
+    """Interactive 1-Click Import demo (illustrative example listing + simulated extension popup). mode: 'home' or 'ext'."""
+    ctas = ('<a class="btn big" href="' + CWS_URL + '" target="_blank" rel="noopener" id="demo-install">Install Free Chrome Extension</a>'
+            + ('<a class="btn big ghost" href="/?demo=1" id="demo-open">Open this sample in the full calculator</a>' if mode == 'ext' else '<a class="btn big ghost" href="#key-numbers" id="demo-jump">See it in the calculator below</a>'))
+    return """<div class="demo" id="demo" data-mode="%s">
+<p class="demo-label"><strong>Illustrative example.</strong> The listing below was written for this demo. It is not a real listing, and we are not affiliated with BizBuySell, Flippa or any marketplace. The extension works on listing pages from sites like those.</p>
+<div class="demo-stage">
+<article class="demo-listing" aria-label="Example listing"><span class="demo-badge">Example Listing</span>
+<h3>Established Commercial HVAC Service Business</h3>
+<dl>
+<div data-f="price"><dt>Asking Price</dt><dd>$850,000</dd></div>
+<div data-f="revenue"><dt>Gross Revenue</dt><dd>$1,420,000</dd></div>
+<div data-f="earnings"><dt>Cash Flow (SDE)</dt><dd>$310,000</dd></div>
+<div data-f="inventory"><dt>Inventory</dt><dd>$45,000</dd></div>
+<div data-f="established"><dt>Established</dt><dd>2014</dd></div>
+</dl>
+<p class="muted small">Sample text for illustration only. Numbers are made up.</p></article>
+<div class="demo-ext" aria-label="Simulated extension popup"><div class="demo-popup"><div class="demo-popup-h">Business Deal Analyzer <span>(simulated)</span></div>
+<ul class="demo-found">
+<li data-p="price" hidden><span>Asking price</span><strong>$850,000</strong></li>
+<li data-p="revenue" hidden><span>Revenue</span><strong>$1,420,000</strong></li>
+<li data-p="earnings" hidden><span>Cash flow</span><strong>$310,000</strong></li>
+<li data-p="inventory" hidden><span>Inventory</span><strong>$45,000</strong></li>
+<li data-p="established" hidden><span>Established</span><strong>2014</strong></li>
+</ul>
+<button type="button" class="btn demo-run" id="demo-popup-btn" data-again="Import to Deal Analyzer">Import to Deal Analyzer</button></div>
+<button type="button" class="btn big demo-run" id="demo-run" data-again="Run the demo again">Run 1-Click Demo</button></div>
+</div>
+<ol class="demo-steps" aria-label="What the extension does">
+<li id="demo-step-1" data-state="idle"><strong>Reads the listing page.</strong> Asking price, revenue and cash flow.</li>
+<li id="demo-step-2" data-state="idle"><strong>Extracts the fields automatically.</strong> No screenshots or manual typing.</li>
+<li id="demo-step-3" data-state="idle"><strong>Fills the calculator and scores the deal.</strong> %s</li>
+</ol>
+<p id="demo-status" class="demo-status" role="status" aria-live="polite">Click <strong>Run 1-Click Demo</strong> (or the simulated Import button) to watch it work.</p>
+<div id="demo-result" class="demo-result" hidden>
+<h3>Instant scorecard <span class="muted small">(example)</span></h3>
+<div id="demo-score" class="demo-tiles"></div>
+<p id="demo-why" class="rating-why-line"></p>
+<p class="rating-disclaimer demo-disclaimer"><strong>Disclaimer:</strong> For informational and educational purposes only. Not financial, legal, or investment advice. This automated rating is a rough estimate based solely on the numbers entered and does not account for customer concentration, leases, working capital, taxes, or full due diligence. Always verify financials with a qualified CPA, lender, or advisor.</p>
+<p class="muted small">Example assumptions: SBA 7(a)-style loan, 10%% down, 10 years at 10.5%%, $5,000 closing costs, $10,000 working capital, a $120,000 manager hired to replace the owner. Not a lender quote and not advice.</p>
+<p class="demo-ctas">%s</p>
+%s</div>
+</div>""" % (mode, 'It also fills the live calculator right on this page.' if mode == 'home' else 'On the home page it fills the live calculator for you.',
+              ctas, '<p class="muted small">Sample listing loaded: edit any number or clear it to analyze your own deal.</p>' if mode == 'home' else '')
+
+def calc_block(preset, demo=False):
     p = json.dumps(preset, separators=(',', ':')).replace('</', '<\\/')
-    return '''<script type="application/json" id="preset">%s</script>
+    DEMO_HTML = ('<details class="demo-wrap" id="demo-wrap"><summary class="demo-toggle">&#9654; Watch 1-Click Import Demo <span>or try a sample listing</span></summary>' + demo_block('home') + '</details>\n') if demo else ''
+    return ('''<script type="application/json" id="preset">%s</script>
 <section id="calculator" aria-labelledby="calc-h"><h2 id="calc-h">1. Add your deal: pick the easiest way</h2>
 <p class="muted">Choose one. Each fills the same boxes in step 2, and the results update as you go. Your screenshot, text and numbers stay in your browser.</p>
 <div class="methods">
@@ -78,7 +125,7 @@ def calc_block(preset):
 <button type="button" role="tab" class="method" id="tab-type" aria-controls="panel-type" aria-selected="false" tabindex="-1"><strong>Type numbers</strong><span>Just three boxes. Nothing to upload</span></button>
 </div>
 </div>
-<input type="file" id="shot-file" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true"><input type="file" id="shot-cam-file" class="vh" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+@@DEMO@@<input type="file" id="shot-file" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true"><input type="file" id="shot-cam-file" class="vh" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
 <div id="panel-shot" class="panel" role="tabpanel" aria-labelledby="tab-shot">
 <div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop, paste or choose a screenshot of the listing">
 <strong class="drop-h">Drop or paste screenshots of the listing</strong>
@@ -132,9 +179,12 @@ def calc_block(preset):
 <div id="panel-type" class="panel" role="tabpanel" aria-labelledby="tab-type" hidden><p><strong>Type your numbers in the three big boxes in step 2.</strong> You can type 450000, $450,000, 450k or 1.2M. The results update as you type.</p></div>
 <p id="status" role="status" class="status muted">Nothing is read from any website. Verify all figures.</p></section>
 <section id="key-numbers" aria-labelledby="key-h"><h2 id="key-h">2. Your three key numbers</h2>
+<p id="sample-banner" class="callout sample-banner" role="status" hidden><strong>Sample listing loaded:</strong> edit any number or <button type="button" class="linkbtn" id="sample-clear">clear it to analyze your own deal</button>. This is an illustrative example, not a real listing.</p>
 <p id="example-note" class="callout">These start as <strong>example numbers</strong>. Replace them with your deal using one of the three ways above.</p>
 <div id="key-fields" class="keygrid"></div>
 <div id="live" class="live" aria-live="polite"></div>
+<div id="rating-live" class="rating" aria-live="polite"></div>
+<p class="rating-disclaimer"><strong>Disclaimer:</strong> For informational and educational purposes only. Not financial, legal, or investment advice. This automated rating is a rough estimate based solely on the numbers entered and does not account for customer concentration, leases, working capital, taxes, or full due diligence. Always verify financials with a qualified CPA, lender, or advisor.</p>
 <p class="muted small">Using example loan terms from step 3 (change them there). Educational estimates only.</p>
 <div id="found-card" class="found-card" hidden><img id="found-img" alt="Your screenshot, to compare with the numbers" width="140"><div><p><strong>Compare with your listing.</strong> Fix any box that is wrong; the results update as you type.</p>
 <div class="extras"><label hidden>EBITDA<input id="x-ebitda" type="text" autocomplete="off"></label><label hidden>Inventory<input id="x-inventory" type="text" autocomplete="off"></label><label hidden>FF&amp;E<input id="x-ffe" type="text" autocomplete="off"></label><label hidden>Rent<input id="x-rent" type="text" autocomplete="off"></label><label hidden>Established<input id="x-established" type="text" autocomplete="off"></label><label hidden>Employees<input id="x-employees" type="text" autocomplete="off"></label></div>
@@ -143,7 +193,10 @@ def calc_block(preset):
 <section aria-labelledby="as-h"><h2 id="as-h">3. Loan terms and other assumptions</h2><div id="fields" class="grid"></div>
 <label for="basis">Earnings basis<select id="basis"><option>SDE / owner benefit</option><option>EBITDA</option><option>Net operating cash flow</option></select></label>
 <p class="muted">Enter annual earnings before acquisition debt and taxes. Avoid double-counting expenses already included. All amounts USD. <button type="button" class="linkbtn" id="reset">Reset to example numbers</button></p></section>
-<section aria-labelledby="an-h"><h2 id="an-h">4. Deal analysis</h2><div id="results" class="grid" aria-live="polite"></div><p id="risk" class="muted"></p>
+<section aria-labelledby="an-h"><h2 id="an-h">4. Deal analysis</h2><div id="rating" class="rating rating-big" aria-live="polite"></div>
+<p class="rating-disclaimer"><strong>Disclaimer:</strong> For informational and educational purposes only. Not financial, legal, or investment advice. This automated rating is a rough estimate based solely on the numbers entered and does not account for customer concentration, leases, working capital, taxes, or full due diligence. Always verify financials with a qualified CPA, lender, or advisor.</p>
+<details class="more rating-how"><summary>How the Deal Rating works</summary><ul><li><strong>Amazing Deal:</strong> debt coverage (DSCR) of 1.6x or more, cash-on-cash return of 35%% or more, price of 3.0x earnings or less, and positive cash flow after debt.</li><li><strong>Good Deal:</strong> DSCR 1.35x or more, cash-on-cash 20%% or more, and price of 3.75x earnings or less.</li><li><strong>OK Deal:</strong> positive cash flow after debt and DSCR of at least 1.15x, but short of Good.</li><li><strong>Bad Deal:</strong> negative cash flow after debt, DSCR under 1.15x, price over 5x earnings, or cash-on-cash return under 5%%.</li></ul><p class="muted small">Price multiple is price divided by the annual earnings you entered. These cut-offs are simple rules of thumb for a first screen, not lender rules.</p></details>
+<div id="results" class="grid" aria-live="polite"></div><p id="risk" class="muted"></p>
 <h3>Five-year projection</h3><div class="scroll"><table><thead><tr><th>Year</th><th>Revenue</th><th>Cash after debt</th></tr></thead><tbody id="projection"></tbody></table></div>
 <details><summary>Loan amortization by year (bank loan plus seller note)</summary><div class="scroll"><table><thead><tr><th>Year</th><th>Payments</th><th>Interest</th><th>Principal</th><th>Ending balance</th></tr></thead><tbody id="amort"></tbody></table></div></details>
 <h3>Due diligence</h3><ul><li>Reconcile three years of tax returns, bank statements and financials.</li><li>Verify add-backs, owner workload, customer concentration and recurring revenue.</li><li>Check lease assignment, licenses, liabilities, inventory and working capital.</li><li>For digital assets, verify traffic, churn, source code rights and platform dependencies.</li></ul>
@@ -156,7 +209,7 @@ def calc_block(preset):
 <section aria-labelledby="ec-h"><h2 id="ec-h">Free economic context</h2><p id="macro">Loading official Treasury rate context…</p>
 <p><a href="https://data.sba.gov/" rel="noopener">SBA open data</a> · <a href="https://www.bls.gov/data/" rel="noopener">BLS wage data</a> · <a href="https://data.census.gov/" rel="noopener">Census industry data</a></p>
 <p class="muted">Economic context is not a private-business valuation benchmark or a lender quote.</p></section>
-<aside id="ad-slot" hidden aria-label="Advertisement"></aside>''' % p
+<aside id="ad-slot" hidden aria-label="Advertisement"></aside>''' % p).replace('@@DEMO@@', DEMO_HTML if demo else '')
 
 def page(path, title, desc, body, ld=None, js=('calc.js', 'import.js', 'common.js'), noindex=False):
     d = OUT / path.strip('/'); d.mkdir(parents=True, exist_ok=True)
@@ -181,13 +234,13 @@ home_body = '''<section class="hero"><h1>Know the numbers before you buy a busin
 <div class="cta" data-user-only hidden><a class="btn big" href="/account/">Open My deals</a><a class="btn big ghost" href="#calculator">Analyze a new deal</a></div>
 <p class="muted">Free forever for the analyzer. No credit card. No marketplace scraping. Your numbers stay in your browser until you choose to save a deal.</p>
 <ul class="feat"><li><strong>Save and name deals</strong><span>Keep every deal you analyze and come back to it from any device.</span></li><li><strong>Compare side by side</strong><span>Line up two to four saved deals on cash flow, coverage and payback.</span></li><li><strong>Free rate alerts</strong><span>Opt in to Treasury 10-year yield change alerts when you create an account.</span></li></ul></section>
-''' + calc_block({'industry': ''}) + '''
+''' + calc_block({'industry': ''}, True) + '''
 <section aria-labelledby="all-h"><h2 id="all-h">Free acquisition calculators by industry</h2><p>Each calculator uses the same transparent math with example numbers, valuation notes and a checklist for that kind of business.</p>''' + CALCS_GRID + '''</section>
 <section class="pro" aria-labelledby="pro-h"><h2 id="pro-h">Pro, coming soon</h2><p>We are exploring optional extras such as shareable deal reports and more alert types. The analyzer and the core account features stay free. Nothing to buy today.</p><button type="button" class="btn ghost" disabled>Pro: coming soon</button></section>
 <section aria-labelledby="faq-h"><h2 id="faq-h">Frequently asked questions</h2>''' + ''.join('<h3>%s</h3><p>%s</p>' % (esc(q), esc(a)) for q, a in HOME_FAQ) + '</section>'
 page('/', 'Business Acquisition Deal Analyzer | Free ROI, DSCR and Seller Financing Calculator',
      'Free business acquisition calculator. Model price, bank and seller financing, cash flow after debt, DSCR and payback, then save and compare deals with a free account.',
-     home_body, [app_ld('Business Acquisition Deal Analyzer', 'Free business acquisition deal calculator with saved deals and comparison.', '/'), faq_ld(HOME_FAQ)], ('calc.js', 'import.js', 'shot.js', 'common.js', 'app.js'))
+     home_body, [app_ld('Business Acquisition Deal Analyzer', 'Free business acquisition deal calculator with saved deals and comparison.', '/'), faq_ld(HOME_FAQ)], ('calc.js', 'import.js', 'shot.js', 'common.js', 'app.js', 'demo.js'))
 
 # ---------- Industry pages ----------
 for i in INDUSTRIES:
@@ -250,6 +303,7 @@ EXT_BODY = """<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> �
 <p><img class="shot-wide" src="/extension/screenshot-1.png" width="1280" height="800" alt="The extension popup showing the asking price, revenue and cash flow it found on a listing, with an Open in Deal Analyzer button" loading="lazy"></p>
 <div class="ext-dl"><a class="btn big" href="https://chromewebstore.google.com/detail/business-deal-analyzer-li/poecomooaaiijgoipekeiibfbjgfcgkb" target="_blank" rel="noopener" id="dl-chrome">Add to Chrome (Free)</a></div>
 <p class="muted small">Free. No account. Version %(ver)s. Works on any listing page you open yourself: it reads only that page, only when you click.</p>
+<!--DEMO-->
 <section aria-labelledby="inst-h"><h2 id="inst-h">Install it (about a minute)</h2>
 <p>The extension is live on the Chrome Web Store. Install it straight from the store, with no downloads or manual setup:</p>
 <ol>
@@ -295,7 +349,7 @@ EXT_BODY = """<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> �
 <li>We do not scrape or crawl BizBuySell, Flippa or any other site. You open the listing; the extension reads what is on your screen.</li></ul>
 <p><a href="/extension/privacy/">Full extension privacy policy</a></p></section>"""
 page('/extension/', 'Free browser extension: import business listings | ' + NAME, 'Free Chrome, Edge and Firefox extension and Safari bookmark button: one click on a business-for-sale listing fills the Business Deal Analyzer. No account, no tracking.',
-     EXT_BODY % {'ver': json.loads((ROOT / 'extension' / 'manifest.json').read_text())['version']}, None, ('calc.js', 'import.js', 'common.js', 'extpage.js'))
+     (EXT_BODY % {'ver': json.loads((ROOT / 'extension' / 'manifest.json').read_text())['version']}).replace('<!--DEMO-->', '<section aria-labelledby="demo-h" id="try-demo"><h2 id="demo-h">See it work in 2 seconds</h2><p>Click once and watch an example listing get read, extracted and scored.</p>' + demo_block('ext') + '</section>'), None, ('calc.js', 'import.js', 'common.js', 'extpage.js', 'demo.js'))
 page('/extension/privacy/', 'Extension privacy policy | ' + NAME, 'Privacy policy for the Business Deal Analyzer browser extension and bookmark button: reads the page you click on, sends nothing, stores nothing.', """<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/extension/">Browser extension</a> › <span>Privacy</span></nav>
 <h1>Browser extension privacy policy</h1><p>Last updated December 8, 2026. Applies to the Business Deal Analyzer: Listing Import extension for Chrome, Edge and Firefox, and to the Import to Deal Analyzer bookmark button.</p>
 <h2>What it reads</h2><p>Only when you click the toolbar button (or tap the bookmark), it reads the visible text, main heading and address of the tab you are looking at. It uses the browser's <strong>activeTab</strong> permission, which allows this one read on that one tab after your click. It has no access to any site at any other time, does not run in the background, and never opens, crawls or reads other pages.</p>
