@@ -24,6 +24,18 @@
 
   function tr(cells, th) { var r = document.createElement('tr'); cells.forEach(function (c) { var td = document.createElement(th ? 'th' : 'td'); td.textContent = c; r.append(td); }); return r; }
 
+  // "With your numbers" line under the Assumed valuation card: same formula as the model (earnings x assumed multiple; no earnings, no value).
+  function valuationNote(a, m, F) {
+    var e = Math.max(0, a.earnings), x = a.multiple;
+    if (!isFinite(e) || !isFinite(x) || !isFinite(a.price) || a.price <= 0) return '';
+    var xs = String(Math.round(x * 100) / 100); if (xs.indexOf('.') < 0) xs += '.0';
+    var line = 'With your numbers: ' + F.money(e) + ' \u00d7 ' + xs + 'x = ' + F.money(m.valuation) + '. ';
+    var diff = m.valuation - a.price, rel = m.valuation > 0 ? Math.abs(diff) / m.valuation : Infinity;
+    if (m.valuation <= 0) return line + 'There are no positive earnings to value, so there is no estimate.';
+    if (rel <= 0.05) return line + 'The asking price of ' + F.money(a.price) + ' is about the same.';
+    var pct = Math.round(rel * 100) + '%';
+    return line + 'The asking price of ' + F.money(a.price) + ' is ' + F.money(Math.abs(diff)) + ' (' + pct + ') ' + (diff > 0 ? 'below this estimate, so it looks under-priced on this measure.' : 'above this estimate, so it looks overpriced on this measure.');
+  }
   function renderRating(m) {
     var r = m && !m.error ? C.rate(m) : null;
     ['rating', 'rating-live'].forEach(function (id) {
@@ -58,7 +70,7 @@
       ['Debt coverage (DSCR)', isFinite(m.dscr) ? F.ratio(m.dscr) + 'x' : 'N/A', 'Cash flow divided by annual debt payments (SBA lenders usually want 1.25x or more)'],
       ['Price / earnings', isFinite(m.priceToEarnings) ? F.ratio(m.priceToEarnings) + 'x' : 'N/A', 'Years of annual earnings you are paying at this price'],
       ['Earnings margin', isFinite(m.margin) ? F.ratio(m.margin) + '%' : 'N/A', 'Share of annual revenue kept as earnings'],
-      ['Assumed valuation', F.money(m.valuation), 'Estimated value: annual earnings times the assumed earnings multiple'],
+      ['Assumed valuation', F.money(m.valuation), 'Estimated fair value: annual earnings \u00d7 your assumed earnings multiple (for example, $300,000 \u00d7 3.0x = $900,000). Compare it with the asking price to see if the business looks under- or overpriced.', valuationNote(a, m, F)],
       ['Stress cash flow', F.money(m.downside), 'Annual cash after debt if revenue drops by the stress percentage (costs held fixed)'],
       ['Target-return offer ceiling', F.money(m.maxOffer), 'Highest price that still earns your target cash-on-cash return'],
       ['Payback years', isFinite(m.payback) ? F.ratio(m.payback) : 'N/A', 'Years of cash after debt needed to earn back your upfront cash']];
@@ -69,7 +81,9 @@
     }
     $('results').replaceChildren.apply($('results'), rows.map(function (r) {
       var b = document.createElement('div'); b.className = 'metric'; b.textContent = r[0]; var t = document.createElement('strong'); t.textContent = r[1]; b.append(t);
-      var d = document.createElement('span'); d.className = 'metric-desc'; d.textContent = r[2]; b.append(d); return b;
+      var d = document.createElement('span'); d.className = 'metric-desc'; d.textContent = r[2]; b.append(d);
+      if (r[3]) { var n = document.createElement('span'); n.className = 'metric-note'; n.textContent = r[3]; b.append(n); }
+      return b;
     }));
     $('risk').textContent = m.notes.join(' ');
     renderRating(m);
@@ -131,6 +145,7 @@
   var EXTRA = [['ebitda', 'EBITDA'], ['inventory', 'Inventory'], ['ffe', 'FF&E'], ['rent', 'Rent'], ['established', 'Established'], ['employees', 'Employees']];
   var LABELS3 = { price: 'purchase price', revenue: 'revenue', earnings: 'earnings / cash flow', multiple: 'earnings multiple' };
   // Put what was found into the same boxes whichever way it was added, then ask the visitor to check it.
+  var noScroll = false;
   function applyFound(found, notes, source) {
     if ($('sample-banner')) $('sample-banner').hidden = true;
     var names = [], missing = [], keys = ['price', 'revenue', 'earnings'];
@@ -165,7 +180,7 @@
         + ' Check each number against the listing: unmatched fields remain unchanged.');
     }
     calc();
-    var kn = $('key-numbers'); if (kn && names.length) kn.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    var kn = $('key-numbers'); if (kn && names.length && !noScroll) kn.scrollIntoView({ block: 'start', behavior: 'smooth' });
     return names.length > 0;
   }
 
@@ -468,7 +483,8 @@
   // ---- Sample listing (the "1-Click Import" demo on the home page, and /?demo=1) ----
   // Illustrative example only. Fills the same boxes an imported listing would, with example SBA 7(a)-style loan terms.
   var SAMPLE = { title: 'Example: Established Commercial HVAC Service Business', price: 850000, revenue: 1420000, earnings: 310000, inventory: 45000, established: 2014, basis: 'SDE / owner benefit' };
-  function loadSample() {
+  function loadSample(opts) {
+    noScroll = !!(opts && opts.scroll === false);
     selectMethod('type', false);
     setVals(defaults); setVals({ down: 10, rate: 10.5, term: 10, salary: 120000 });
     if ($('deal-name')) $('deal-name').value = SAMPLE.title;
@@ -476,7 +492,8 @@
     applyFound({ price: SAMPLE.price, revenue: SAMPLE.revenue, earnings: SAMPLE.earnings, inventory: SAMPLE.inventory, established: SAMPLE.established, basis: SAMPLE.basis }, ['This is an illustrative example, not a real listing.'], 'the sample listing');
     if ($('key-h')) $('key-h').textContent = '2. Sample listing loaded. Your three key numbers';
     if ($('sample-banner')) $('sample-banner').hidden = false;
-    var kn = $('key-numbers'); if (kn) kn.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    var kn = $('key-numbers'); if (kn && !noScroll) kn.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    noScroll = false;
   }
   function clearSample() {
     setVals(defaults);

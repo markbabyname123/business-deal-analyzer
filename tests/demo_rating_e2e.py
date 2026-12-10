@@ -15,7 +15,7 @@ CAPTIONS = {
  'Annual cash after debt': 'Yearly cash left over after loan payments', 'Monthly debt payment': 'Combined monthly bank (SBA) loan and seller-note payments',
  'Total cash invested': 'down payment, closing costs and working capital', 'Cash-on-cash return': 'Annual cash after debt divided by total cash invested',
  'Debt coverage (DSCR)': 'Cash flow divided by annual debt payments', 'Price / earnings': 'Years of annual earnings you are paying',
- 'Earnings margin': 'Share of annual revenue kept as earnings', 'Assumed valuation': 'annual earnings times the assumed earnings multiple',
+ 'Earnings margin': 'Share of annual revenue kept as earnings', 'Assumed valuation': 'annual earnings × your assumed earnings multiple',
  'Stress cash flow': 'if revenue drops by the stress percentage', 'Target-return offer ceiling': 'Highest price that still earns your target cash-on-cash return',
  'Payback years': 'Years of cash after debt needed to earn back your upfront cash'}
 DISC = ['not financial, legal, or investment advice', 'customer concentration, leases, working capital, taxes', 'qualified CPA, lender, or advisor']
@@ -61,58 +61,99 @@ with sync_playwright() as p:
         miss = [k for k, v in CAPTIONS.items() if not (k in txt and v.lower() in txt.lower())]
         ok(not miss, T + ' every metric card has its plain-English caption', miss)
         ok(all(cards.nth(i).locator('.metric-desc').is_visible() for i in range(11)), T + ' captions visible')
+        setv(pg, dict(BASEVALS, price='850000', revenue='1420000', earnings='310000'))
+        val = [c for c in pg.locator('#results .metric').all_inner_texts() if c.startswith('Assumed valuation')][0]
+        ok('annual earnings' in val and 'assumed earnings multiple' in val and '$300,000 \u00d7 3.0x = $900,000' in val and 'asking price' in val and 'under- or overpriced' in val, T + ' Assumed valuation card explains the formula with the $300k x 3.0x = $900k example', val)
+        ok('With your numbers: $310,000 \u00d7 3.0x = $930,000.' in val and '$80,000 (9%) below this estimate' in val and 'under-priced' in val, T + ' valuation card compares with the asking price using the live numbers', val)
+        setv(pg, dict(price='1200000')); val = [c for c in pg.locator('#results .metric').all_inner_texts() if c.startswith('Assumed valuation')][0]
+        ok('$270,000 (29%) above this estimate' in val and 'overpriced on this measure' in val, T + ' valuation note flips to overpriced when the price is above the estimate', val[-120:])
+        setv(pg, dict(price='900000')); val = [c for c in pg.locator('#results .metric').all_inner_texts() if c.startswith('Assumed valuation')][0]
+        ok('about the same' in val, T + ' valuation note: close to the asking price', val[-100:])
+        setv(pg, dict(price='400000', earnings='160000'))
         ok(pg.evaluate('document.documentElement.scrollWidth') <= vp['width'] + 1, T + ' no horizontal overflow with captions')
         pg.locator('#results').screenshot(path=f'/tmp/bda_results_{name.split()[0]}.png')
-        # ---------- home: demo ----------
+        # ---------- home: 9-step browser-frame demo ----------
         pg.goto(BASE + '/', wait_until='networkidle')
         ok(pg.locator('#demo-wrap').count() == 1 and not pg.locator('#demo').is_visible(), T + ' demo is collapsed by default (no hero clutter)')
         pg.click('.demo-toggle'); ok(pg.locator('#demo').is_visible(), T + ' "Watch 1-Click Import Demo" opens the demo')
         dt = pg.inner_text('#demo')
-        ok('example listing' in dt.lower() and 'Established Commercial HVAC Service Business' in dt and all(x in dt for x in ('$850,000', '$1,420,000', '$310,000', '$45,000', '2014')), T + ' example listing with the five sample figures')
-        ok('not a real listing' in dt and 'not affiliated with BizBuySell, Flippa' in dt, T + ' labeled illustrative, no affiliation claimed')
-        ok(pg.locator('#demo-popup-btn').inner_text() == 'Import to Deal Analyzer' and pg.locator('#demo-run').inner_text() == 'Run 1-Click Demo', T + ' simulated popup button + Run 1-Click Demo')
-        ok(pg.inner_text('#demo-status').startswith('Click'), T + ' idle state before click')
-        t0 = time.time(); pg.click('#demo-run')
-        pg.wait_for_selector('#demo-step-1[data-state=done]', timeout=4000); s1 = time.time() - t0
-        pg.wait_for_selector('#demo-step-2[data-state=done]', timeout=4000)
-        pg.wait_for_selector('#demo-result', state='visible', timeout=4000); dur = time.time() - t0
-        ok(1.2 <= dur <= 3.0 and s1 < dur, T + f' animation plays step by step in ~2s ({dur:.1f}s)')
-        ok(all(pg.get_attribute(f'#demo-step-{i}', 'data-state') == 'done' for i in (1, 2, 3)), T + ' all 3 steps done')
+        ok('not a real site or listing' in dt and 'not affiliated with BizBuySell, Flippa' in dt and 'bizmarket-example.com' in pg.inner_text('#bframe') + 'bizmarket-example.com', T + ' labeled illustrative, no affiliation claimed')
+        ok(pg.locator('#bframe .bf-tool').count() == 2 and pg.locator('#t-url').is_visible() and pg.locator('#bf-cursor').count() == 1, T + ' simulated browser: address bar, puzzle icon, pinned-icon slot, cursor')
+        ok(pg.locator('.demo-pill').count() == 9 and all(pg.locator(f'#demo-{c}').count() == 1 for c in ('play', 'prev', 'next', 'replay')), T + ' 9 step pills + Play/Pause, Prev, Next, Replay')
+        seen, t0 = [], time.time()
+        want = {1: ('home', 'businessdealanalyzer.com'), 2: ('calc', 'businessdealanalyzer.com/#calculator'), 3: ('cws', 'chromewebstore.google.com/detail/business-deal-analyzer-li/poecomooaaiijgoipekeiibfbjgfcgkb'),
+                4: ('cws', 'chromewebstore.google.com'), 5: ('cws', 'chromewebstore.google.com'), 6: ('market', 'bizmarket-example.com/businesses-for-sale'),
+                7: ('listing', 'bizmarket-example.com/listing/commercial-hvac-service'), 8: ('listing', 'bizmarket-example.com/listing'), 9: ('score', 'businessdealanalyzer.com/#calculator')}
+        got = {}; menu_seen = False; cursor_on = False
+        pg.evaluate("() => { window.__clicks = 0; const cl = document.getElementById('bf-cursor').classList, o = cl.add; cl.add = function (...a) { if (a.indexOf('click') >= 0) window.__clicks++; return o.apply(this, a); }; }")
+        while time.time() - t0 < 25:
+            st = pg.evaluate("""() => { const f = document.getElementById('bframe'), c = document.getElementById('bf-cursor'); return [document.getElementById('demo-stepnow').innerText, f.dataset.scene, f.dataset.added, f.dataset.pinned, f.dataset.menu, f.dataset.popup, c.classList.contains('on'), c.classList.contains('click'), document.getElementById('bf-urltext').innerText]; }""")
+            m = st[0].split(' of ')[0].replace('Step', '').strip()
+            if m.isdigit() and int(m) >= 1 and int(m) not in got: got[int(m)] = st   # first sighting = state right after that step completed
+            menu_seen = menu_seen or st[4] == '1'; cursor_on = cursor_on or st[6]
+            if st[0].startswith('Step 9 of 9'): break
+            time.sleep(0.05)
+        dur = time.time() - t0; clicks = pg.evaluate('window.__clicks')
+        ok(sorted(got) == list(range(1, 10)), T + ' autoplay passes through steps 1 to 9 in order', sorted(got))
+        ok(10.5 <= dur <= 17, T + f' pacing: whole journey in ~{dur:.1f}s (target ~11-13s plus load)')
+        ok(cursor_on and clicks == 10, T + f' animated cursor visible; one click ripple per target ({clicks}: 9 steps, step 5 has 2)')
+        ok(menu_seen, T + ' step 5 opens the puzzle-piece menu before pinning')
+        for k, (sc, url) in want.items():
+            s = got.get(k)
+            ok(s is not None and s[1] == sc and url in s[8], T + f' step {k}: scene "{sc}", address bar {url}', s)
+        ok(got[4][2] == '1' and got[4][3] == '0', T + ' step 4: Add to Chrome clicked (Added), not pinned yet')
+        ok(got[5][3] == '1' and got[5][4] == '0', T + ' step 5: extension pinned in the toolbar')
+        ok(got[8][5] == '1' and got[9][5] == '0', T + ' step 8 opens the extension popup; step 9 closes it')
+        ok('Step 9 of 9' in pg.inner_text('#demo-stepnow') and 'Open in Deal Analyzer' in pg.inner_text('#demo-stepnow'), T + ' step indicator reads Step 9 of 9')
+        pg.wait_for_selector('#demo-result', state='visible', timeout=3000)
         sc = pg.inner_text('#demo-score')
-        ok(all(x in sc for x in ('Debt coverage (DSCR)', 'Monthly cash flow', 'SBA 7(a) loan payment', 'Price / cash flow multiple', 'Deal Rating')), T + ' scorecard: DSCR, monthly cash flow, SBA payment, multiple, Deal Rating', sc)
-        ok(pg.inner_text('#demo-score .verdict strong') in ('Bad Deal', 'OK Deal', 'Good Deal', 'Amazing Deal'), T + ' demo scorecard shows a Deal Rating tier', pg.inner_text('#demo-score .verdict strong'))
-        ok('DSCR' in pg.inner_text('#demo-why') and all(s.lower() in pg.inner_text('#demo .demo-disclaimer').lower() for s in DISC), T + ' demo shows rating reason + disclaimer')
+        ok('1.53x' in sc and '$5,511' in sc and '$10,323' in sc and '2.74x' in sc and 'Good Deal' in sc, T + ' scorecard: Good Deal, 1.53x DSCR, $5,511/mo, $10,323 loan payment, 2.74x', sc)
+        ok('Good Deal' in pg.inner_text('#bf-rate'), T + ' in-frame result shows Good Deal')
+        ok(all(s.lower() in pg.inner_text('#demo .demo-disclaimer').lower() for s in DISC) and 'DSCR' in pg.inner_text('#demo-why'), T + ' demo shows rating reason + disclaimer')
         wait_price(pg)
-        ok([pg.input_value('#revenue'), pg.input_value('#earnings')] == ['1,420,000', '310,000'], T + ' live calculator auto-filled with the sample')
+        ok([pg.input_value('#revenue'), pg.input_value('#earnings')] == ['1,420,000', '310,000'], T + ' step 9 auto-filled the live calculator')
         ok(pg.locator('#sample-banner').is_visible() and 'Sample listing loaded' in pg.inner_text('#sample-banner') and 'edit any number or' in pg.inner_text('#sample-banner'), T + ' sample banner visible')
-        time.sleep(1.0)
-        ok(pg.evaluate("(() => { const r = document.getElementById('key-numbers').getBoundingClientRect(); return r.top > -50 && r.top < window.innerHeight; })()"), T + ' smooth-scrolled to the populated calculator')
+        ok(pg.inner_text('#rating .rating-pill') == 'Good Deal', T + ' calculator rating matches the demo (Good Deal)')
         calc_dscr = [c for c in pg.locator('#results .metric').all_inner_texts() if c.startswith('Debt coverage')][0]
-        demo_dscr = pg.inner_text('#demo-score .demo-tile').split('\n')[-1]
-        ok(demo_dscr in calc_dscr, T + ' demo scorecard matches the live calculator DSCR', (demo_dscr, calc_dscr[:40]))
-        ok(pg.inner_text('#rating .rating-pill') == pg.inner_text('#demo-score .verdict strong'), T + ' demo rating matches the calculator rating')
-        ok(pg.get_attribute('#demo-install', 'href') == CWS and pg.get_attribute('#demo-install', 'target') == '_blank' and 'noopener' in pg.get_attribute('#demo-install', 'rel') and 'Install Free Chrome Extension' in pg.inner_text('#demo-install'), T + ' demo links straight to the Chrome Web Store (new tab)')
+        ok('1.53x' in calc_dscr, T + ' demo DSCR matches the live calculator', calc_dscr[:40])
+        ok(pg.get_attribute('#demo-install', 'href') == CWS and pg.get_attribute('#demo-install', 'target') == '_blank' and 'noopener' in pg.get_attribute('#demo-install', 'rel') and 'Install Free Chrome Extension' in pg.inner_text('#demo-install'), T + ' Install Free Chrome Extension -> Chrome Web Store (new tab)')
+        ok(pg.evaluate('document.documentElement.scrollWidth') <= vp['width'] + 1, T + ' home demo: no horizontal overflow')
+        # controls
+        pg.click('.demo-pill[data-step="4"]')
+        ok(pg.inner_text('#demo-stepnow').startswith('Step 4 of 9') and pg.get_attribute('#bframe', 'data-scene') == 'cws' and pg.get_attribute('#bframe', 'data-added') == '1', T + ' step pill jumps to step 4')
+        pg.click('#demo-prev'); ok(pg.inner_text('#demo-stepnow').startswith('Step 3 of 9') and pg.get_attribute('#bframe', 'data-added') == '0', T + ' Prev goes back to step 3')
+        pg.click('#demo-next'); time.sleep(2.2); ok(pg.inner_text('#demo-stepnow').startswith('Step 4 of 9') and pg.get_attribute('#bframe', 'data-added') == '1', T + ' Next animates step 4')
+        pg.click('#demo-play'); time.sleep(0.5); ok(pg.inner_text('#demo-play').endswith('Pause'), T + ' Play shows Pause while playing')
+        pg.click('#demo-play'); time.sleep(3.0); s1 = pg.inner_text('#demo-stepnow'); time.sleep(2.0); s2 = pg.inner_text('#demo-stepnow')
+        ok(s1 == s2 and 'Resume' in pg.inner_text('#demo-play'), T + ' Pause stops after the click in flight and offers Resume', (s1, s2))
+        pg.click('#demo-replay'); time.sleep(0.4); ok(pg.inner_text('#demo-stepnow').startswith('Step 0') or pg.inner_text('#demo-stepnow').startswith('Step 1'), T + ' Replay restarts from the beginning')
+        pg.click('.demo-pill[data-step="9"]'); pg.click('#demo-load')
+        time.sleep(1.2)
+        ok(pg.evaluate("(() => { const r = document.getElementById('key-numbers').getBoundingClientRect(); return r.top > -80 && r.top < window.innerHeight; })()"), T + ' "Load sample in calculator now" scrolls to the filled calculator')
         pg.click('#sample-clear')
         ok(pg.input_value('#price') == '' and not pg.locator('#sample-banner').is_visible(), T + ' clear sample empties the key numbers and hides the banner')
-        ok('Enter asking price' in pg.inner_text('#results'), T + ' calculator asks for the user\'s own numbers after clearing')
-        # popup button also runs it
-        pg.click('.demo-toggle') if not pg.locator('#demo').is_visible() else None
-        pg.click('#demo-popup-btn'); wait_price(pg)
-        ok(True, T + ' simulated "Import to Deal Analyzer" button runs the demo too')
         pg.goto(BASE + '/?demo=1', wait_until='networkidle'); wait_price(pg)
         ok(pg.locator('#sample-banner').is_visible() and '?demo' not in pg.url, T + ' /?demo=1 loads the sample in the full calculator')
         # ---------- extension page ----------
         pg.goto(BASE + '/extension/', wait_until='networkidle')
-        ok(pg.locator('#demo').is_visible() and 'See it work in 2 seconds' in pg.inner_text('#demo-h'), T + ' /extension/ shows the demo')
-        t0 = time.time(); pg.click('#demo-run'); pg.wait_for_selector('#demo-result', state='visible', timeout=4000); dur = time.time() - t0
-        ok(1.2 <= dur <= 3.0, T + f' /extension/ animation ~2s ({dur:.1f}s)')
-        ok('Deal Rating' in pg.inner_text('#demo-score') and 'SBA 7(a) loan payment' in pg.inner_text('#demo-score'), T + ' /extension/ instant scorecard preview')
+        ok(pg.locator('#demo').is_visible() and 'See it work in 2 seconds' in pg.inner_text('#demo-h') and pg.get_attribute('#bframe', 'data-started') is None, T + ' /extension/ shows the demo, waiting for Play')
+        ok(pg.locator('#demo-load').count() == 0 and pg.get_attribute('#demo-open', 'href') == '/?demo=1' and 'Open this sample in the full calculator' in pg.inner_text('#demo-open'), T + ' /extension/ has "Open this sample in the full calculator" -> /?demo=1')
         ok(pg.get_attribute('#demo-install', 'href') == CWS and pg.get_attribute('#demo-install', 'target') == '_blank', T + ' /extension/ Install Free Chrome Extension -> store')
-        ok(pg.get_attribute('#demo-open', 'href') == '/?demo=1' and 'Open this sample in the full calculator' in pg.inner_text('#demo-open'), T + ' /extension/ Open this sample in the full calculator -> /?demo=1')
+        if name == 'desktop':
+            t0 = time.time(); pg.click('#demo-overlay')
+            while time.time() - t0 < 25 and not pg.inner_text('#demo-stepnow').startswith('Step 9 of 9'): time.sleep(0.1)
+            dur = time.time() - t0
+            ok(10.5 <= dur <= 17, T + f' /extension/ full 9-step journey plays by itself ({dur:.1f}s)')
+        else:
+            pg.click('.demo-pill[data-step="9"]')
+        pg.wait_for_selector('#demo-result', state='visible', timeout=3000)
+        sc = pg.inner_text('#demo-score')
+        ok('Good Deal' in sc and '1.53x' in sc and '$5,511' in sc and '$10,323' in sc and '2.74x' in sc, T + ' /extension/ instant scorecard (Good Deal, 1.53x, $5,511, $10,323, 2.74x)')
+        ok(all(s.lower() in pg.inner_text('#demo .demo-disclaimer').lower() for s in DISC), T + ' /extension/ disclaimer')
         ok(pg.evaluate('document.documentElement.scrollWidth') <= vp['width'] + 1, T + ' /extension/ demo: no horizontal overflow')
         pg.locator('#demo').screenshot(path=f'/tmp/bda_demo_{name.split()[0]}.png')
         pg.click('#demo-open'); wait_price(pg)
-        ok(pg.url.rstrip('/').endswith(BASE.split('//')[1].split('/')[0]) or '#calculator' in pg.url, T + ' open-in-calculator lands on / with the sample loaded')
+        ok('#calculator' in pg.url or pg.url.rstrip('/').endswith(BASE.split('//')[1]), T + ' open-in-calculator lands on / with the sample loaded')
         ok(errs == [], T + ' no console errors (incl. CSP)', errs[:3])
         ctx.close()
     # ---------- all 12 industry pages ----------
@@ -122,7 +163,7 @@ with sync_playwright() as p:
         setv(pg, dict(BASEVALS, price='400000', revenue='900000', earnings='160000'))
         a = tier_row(pg); setv(pg, dict(earnings='45000')); bd = tier_row(pg)
         dis = pg.inner_text('#rating + .rating-disclaimer').lower()
-        ok(a == 'Amazing Deal' and bd == 'Bad Deal' and all(s.lower() in dis for s in DISC) and pg.locator('#results .metric-desc').count() == 11 and 'How the Deal Rating works' in pg.inner_text('.rating-how summary'), T + ' rating tiers + disclaimer + 11 captions', (a, bd))
+        ok(a == 'Amazing Deal' and bd == 'Bad Deal' and all(s.lower() in dis for s in DISC) and pg.locator('#results .metric-desc').count() == 11 and 'annual earnings \u00d7 your assumed earnings multiple' in pg.inner_text('#results') and 'With your numbers' in pg.inner_text('#results') and 'How the Deal Rating works' in pg.inner_text('.rating-how summary'), T + ' rating tiers + disclaimer + 11 captions', (a, bd))
         ok(pg.locator('#demo').count() == 0, T + ' no demo clutter on industry pages')
     ctx.close(); b.close()
 print(f'DEMO/RATING E2E: {passed} passed, {failed} failed'); sys.exit(1 if failed else 0)

@@ -65,51 +65,7 @@ def head(title, desc, path, extra_ld=None, noindex=False, js=()):
 
 def scripts(*names): return ''.join('<script src="/%s" defer></script>' % ASSET.get(n, n) for n in names)
 
-CWS_URL = 'https://chromewebstore.google.com/detail/business-deal-analyzer-li/poecomooaaiijgoipekeiibfbjgfcgkb'
-def demo_block(mode):
-    """Interactive 1-Click Import demo (illustrative example listing + simulated extension popup). mode: 'home' or 'ext'."""
-    ctas = ('<a class="btn big" href="' + CWS_URL + '" target="_blank" rel="noopener" id="demo-install">Install Free Chrome Extension</a>'
-            + ('<a class="btn big ghost" href="/?demo=1" id="demo-open">Open this sample in the full calculator</a>' if mode == 'ext' else '<a class="btn big ghost" href="#key-numbers" id="demo-jump">See it in the calculator below</a>'))
-    return """<div class="demo" id="demo" data-mode="%s">
-<p class="demo-label"><strong>Illustrative example.</strong> The listing below was written for this demo. It is not a real listing, and we are not affiliated with BizBuySell, Flippa or any marketplace. The extension works on listing pages from sites like those.</p>
-<div class="demo-stage">
-<article class="demo-listing" aria-label="Example listing"><span class="demo-badge">Example Listing</span>
-<h3>Established Commercial HVAC Service Business</h3>
-<dl>
-<div data-f="price"><dt>Asking Price</dt><dd>$850,000</dd></div>
-<div data-f="revenue"><dt>Gross Revenue</dt><dd>$1,420,000</dd></div>
-<div data-f="earnings"><dt>Cash Flow (SDE)</dt><dd>$310,000</dd></div>
-<div data-f="inventory"><dt>Inventory</dt><dd>$45,000</dd></div>
-<div data-f="established"><dt>Established</dt><dd>2014</dd></div>
-</dl>
-<p class="muted small">Sample text for illustration only. Numbers are made up.</p></article>
-<div class="demo-ext" aria-label="Simulated extension popup"><div class="demo-popup"><div class="demo-popup-h">Business Deal Analyzer <span>(simulated)</span></div>
-<ul class="demo-found">
-<li data-p="price" hidden><span>Asking price</span><strong>$850,000</strong></li>
-<li data-p="revenue" hidden><span>Revenue</span><strong>$1,420,000</strong></li>
-<li data-p="earnings" hidden><span>Cash flow</span><strong>$310,000</strong></li>
-<li data-p="inventory" hidden><span>Inventory</span><strong>$45,000</strong></li>
-<li data-p="established" hidden><span>Established</span><strong>2014</strong></li>
-</ul>
-<button type="button" class="btn demo-run" id="demo-popup-btn" data-again="Import to Deal Analyzer">Import to Deal Analyzer</button></div>
-<button type="button" class="btn big demo-run" id="demo-run" data-again="Run the demo again">Run 1-Click Demo</button></div>
-</div>
-<ol class="demo-steps" aria-label="What the extension does">
-<li id="demo-step-1" data-state="idle"><strong>Reads the listing page.</strong> Asking price, revenue and cash flow.</li>
-<li id="demo-step-2" data-state="idle"><strong>Extracts the fields automatically.</strong> No screenshots or manual typing.</li>
-<li id="demo-step-3" data-state="idle"><strong>Fills the calculator and scores the deal.</strong> %s</li>
-</ol>
-<p id="demo-status" class="demo-status" role="status" aria-live="polite">Click <strong>Run 1-Click Demo</strong> (or the simulated Import button) to watch it work.</p>
-<div id="demo-result" class="demo-result" hidden>
-<h3>Instant scorecard <span class="muted small">(example)</span></h3>
-<div id="demo-score" class="demo-tiles"></div>
-<p id="demo-why" class="rating-why-line"></p>
-<p class="rating-disclaimer demo-disclaimer"><strong>Disclaimer:</strong> For informational and educational purposes only. Not financial, legal, or investment advice. This automated rating is a rough estimate based solely on the numbers entered and does not account for customer concentration, leases, working capital, taxes, or full due diligence. Always verify financials with a qualified CPA, lender, or advisor.</p>
-<p class="muted small">Example assumptions: SBA 7(a)-style loan, 10%% down, 10 years at 10.5%%, $5,000 closing costs, $10,000 working capital, a $120,000 manager hired to replace the owner. Not a lender quote and not advice.</p>
-<p class="demo-ctas">%s</p>
-%s</div>
-</div>""" % (mode, 'It also fills the live calculator right on this page.' if mode == 'home' else 'On the home page it fills the live calculator for you.',
-              ctas, '<p class="muted small">Sample listing loaded: edit any number or clear it to analyze your own deal.</p>' if mode == 'home' else '')
+from demo_markup import demo_block, CWS_URL
 
 def calc_block(preset, demo=False):
     p = json.dumps(preset, separators=(',', ':')).replace('</', '<\\/')
@@ -349,7 +305,7 @@ EXT_BODY = """<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> �
 <li>We do not scrape or crawl BizBuySell, Flippa or any other site. You open the listing; the extension reads what is on your screen.</li></ul>
 <p><a href="/extension/privacy/">Full extension privacy policy</a></p></section>"""
 page('/extension/', 'Free browser extension: import business listings | ' + NAME, 'Free Chrome, Edge and Firefox extension and Safari bookmark button: one click on a business-for-sale listing fills the Business Deal Analyzer. No account, no tracking.',
-     (EXT_BODY % {'ver': json.loads((ROOT / 'extension' / 'manifest.json').read_text())['version']}).replace('<!--DEMO-->', '<section aria-labelledby="demo-h" id="try-demo"><h2 id="demo-h">See it work in 2 seconds</h2><p>Click once and watch an example listing get read, extracted and scored.</p>' + demo_block('ext') + '</section>'), None, ('calc.js', 'import.js', 'common.js', 'extpage.js', 'demo.js'))
+     (EXT_BODY % {'ver': json.loads((ROOT / 'extension' / 'manifest.json').read_text())['version']}).replace('<!--DEMO-->', '<section aria-labelledby="demo-h" id="try-demo"><h2 id="demo-h">See it work in 2 seconds</h2><p>Press play and follow the whole journey, click by click: open the site, add the extension, pin it, import a listing and see the scorecard.</p>' + demo_block('ext') + '</section>'), None, ('calc.js', 'import.js', 'common.js', 'extpage.js', 'demo.js'))
 page('/extension/privacy/', 'Extension privacy policy | ' + NAME, 'Privacy policy for the Business Deal Analyzer browser extension and bookmark button: reads the page you click on, sends nothing, stores nothing.', """<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/extension/">Browser extension</a> › <span>Privacy</span></nav>
 <h1>Browser extension privacy policy</h1><p>Last updated December 8, 2026. Applies to the Business Deal Analyzer: Listing Import extension for Chrome, Edge and Firefox, and to the Import to Deal Analyzer bookmark button.</p>
 <h2>What it reads</h2><p>Only when you click the toolbar button (or tap the bookmark), it reads the visible text, main heading and address of the tab you are looking at. It uses the browser's <strong>activeTab</strong> permission, which allows this one read on that one tab after your click. It has no access to any site at any other time, does not run in the background, and never opens, crawls or reads other pages.</p>
