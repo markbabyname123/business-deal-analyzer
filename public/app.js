@@ -36,6 +36,24 @@
     var pct = Math.round(rel * 100) + '%';
     return line + 'The asking price of ' + F.money(a.price) + ' is ' + F.money(Math.abs(diff)) + ' (' + pct + ') ' + (diff > 0 ? 'below this estimate, so it looks under-priced on this measure.' : 'above this estimate, so it looks overpriced on this measure.');
   }
+  // "At X.XXx ..." line under the Debt coverage (DSCR) card. Tiers are judged on the X.XX value shown on the card.
+  function dscrNote(m, F) {
+    if (!m.monthly || !isFinite(m.dscr)) return 'No loan payments entered, so debt coverage doesn\u2019t apply.';
+    var x = F.ratio(m.dscr);   // the same 2-decimal figure shown as the card value
+    if (x === '-0.00') x = '0.00';
+    var v = Number(x), tail;
+    if (v < 1) tail = '\u2014not enough to cover annual loan payments (well below the typical 1.25x SBA lender minimum).';
+    else if (v < 1.25) tail = '\u2014a thin cushion, below the typical 1.25x SBA lender minimum.';
+    else if (v < 1.6) tail = '\u2014meets the typical 1.25x SBA lender minimum.';
+    else tail = '\u2014a strong cushion, well above the typical 1.25x SBA lender minimum.';
+    if (v < 0) return 'At ' + x + 'x, the business has negative cash flow, so it does not cover its annual loan payments (well below the typical 1.25x SBA lender minimum).';
+    return 'At ' + x + 'x, the business generates $' + x + ' in cash flow for every $1.00 of annual loan payments' + tail;
+  }
+  function updateListingLink() {
+    var u = httpUrl($('url').value), row = $('view-listing-row'), a = $('view-listing'), pu = $('print-url');
+    if (row && a) { row.hidden = !u; if (u) a.href = u; else a.removeAttribute('href'); }
+    if (pu) { pu.hidden = !u; pu.textContent = u ? 'Listing URL: ' + u : ''; }
+  }
   function renderRating(m) {
     var r = m && !m.error ? C.rate(m) : null;
     ['rating', 'rating-live'].forEach(function (id) {
@@ -55,19 +73,19 @@
     if (need.length) {
       var msg = 'Enter ' + need.join(' and ') + ' to see results.';
       last = { error: msg };
-      var pm = document.createElement('p'); pm.className = 'need'; pm.textContent = msg; $('results').replaceChildren(pm); renderRating(null);
+      updateListingLink(); var pm = document.createElement('p'); pm.className = 'need'; pm.textContent = msg; $('results').replaceChildren(pm); renderRating(null);
       $('projection').replaceChildren(); $('amort').replaceChildren(); $('risk').textContent = '';
       if ($('live')) { var lp = document.createElement('p'); lp.className = 'need'; lp.textContent = msg; $('live').replaceChildren(lp); }
       return;
     }
     if (!isFinite(a.revenue) && String($('revenue').value).trim() === '') a.revenue = 0;   // revenue is optional: margin shows N/A until it is typed
     var m = C.model(a); last = m;
-    if (m.error) { renderRating(null); $('results').textContent = m.error; $('projection').replaceChildren(); $('amort').replaceChildren(); $('risk').textContent = ''; if ($('live')) $('live').textContent = m.error; return; }
+    if (m.error) { renderRating(null); updateListingLink(); $('results').textContent = m.error; $('projection').replaceChildren(); $('amort').replaceChildren(); $('risk').textContent = ''; if ($('live')) $('live').textContent = m.error; return; }
     var rows = [['Annual cash after debt', F.money(m.cash), 'Yearly cash left over after loan payments'],
       ['Monthly debt payment', F.money(m.monthly), 'Combined monthly bank (SBA) loan and seller-note payments'],
       ['Total cash invested', F.money(m.equity), 'Upfront cash needed: down payment, closing costs and working capital'],
       ['Cash-on-cash return', isFinite(m.cashOnCash) ? F.ratio(m.cashOnCash) + '%' : 'N/A', 'Annual cash after debt divided by total cash invested'],
-      ['Debt coverage (DSCR)', isFinite(m.dscr) ? F.ratio(m.dscr) + 'x' : 'N/A', 'Cash flow divided by annual debt payments (SBA lenders usually want 1.25x or more)'],
+      ['Debt coverage (DSCR)', isFinite(m.dscr) ? F.ratio(m.dscr) + 'x' : 'N/A', 'Cash flow divided by annual debt payments (SBA lenders usually want 1.25x or more)', dscrNote(m, F)],
       ['Price / earnings', isFinite(m.priceToEarnings) ? F.ratio(m.priceToEarnings) + 'x' : 'N/A', 'Years of annual earnings you are paying at this price'],
       ['Earnings margin', isFinite(m.margin) ? F.ratio(m.margin) + '%' : 'N/A', 'Share of annual revenue kept as earnings'],
       ['Assumed valuation', F.money(m.valuation), 'Estimated fair value: annual earnings \u00d7 your assumed earnings multiple (for example, $300,000 \u00d7 3.0x = $900,000). Compare it with the asking price to see if the business looks under- or overpriced.', valuationNote(a, m, F)],
@@ -80,17 +98,19 @@
       $('live').replaceChildren.apply($('live'), lv.map(function (r) { var b = document.createElement('div'); b.className = 'livebox'; b.textContent = r[0]; var t = document.createElement('strong'); t.textContent = r[1]; b.append(t); return b; }));
     }
     $('results').replaceChildren.apply($('results'), rows.map(function (r) {
-      var b = document.createElement('div'); b.className = 'metric'; b.textContent = r[0]; var t = document.createElement('strong'); t.textContent = r[1]; b.append(t);
+      var b = document.createElement('div'); b.className = 'metric' + (r[0] === 'Assumed valuation' ? ' metric-wide' : ''); b.textContent = r[0]; var t = document.createElement('strong'); t.textContent = r[1]; b.append(t);
       var d = document.createElement('span'); d.className = 'metric-desc'; d.textContent = r[2]; b.append(d);
       if (r[3]) { var n = document.createElement('span'); n.className = 'metric-note'; n.textContent = r[3]; b.append(n); }
       return b;
     }));
     $('risk').textContent = m.notes.join(' ');
     renderRating(m);
+    updateListingLink();
     $('projection').replaceChildren.apply($('projection'), m.projection.map(function (p) { return tr([p.year, F.money(p.revenue), F.money(p.cash)]); }));
     $('amort').replaceChildren.apply($('amort'), m.amort.map(function (p) { return tr([p.year, F.money(p.payment), F.money(p.interest), F.money(p.principal), F.money(p.balance)]); }));
   }
   $('fields').addEventListener('input', calc);
+  if ($('url')) { $('url').addEventListener('input', updateListingLink); $('url').addEventListener('change', updateListingLink); }
   if ($('key-fields')) $('key-fields').addEventListener('input', function () { if ($('example-note')) $('example-note').hidden = true; calc(); });
 
   // ---- Add your deal: three equal ways (screenshot, pasted text, typed numbers), all filling the same boxes ----
@@ -566,38 +586,111 @@
 
   // ---- Saved deals (cloud when logged in, otherwise this browser only) ----
   var cloud = [];
-  function loadDeal(d) { setVals(d.values); $('url').value = d.url || ''; if (d.basis) $('basis').value = d.basis; calc(); $('results').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  function loadDeal(d) { setVals(d.values); $('url').value = httpUrl(d.url); if ($('deal-name')) $('deal-name').value = d.name || ''; if (d.basis) $('basis').value = d.basis; calc(); $('results').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  function savedList() {
+    var user = window.BDA.user;
+    return user ? cloud.map(function (d) { return Object.assign({}, d, { local: false }); })
+      : window.BDA.localDeals().map(function (d, i) { return Object.assign({}, d, { id: i, name: d.name || d.url || 'Deal ' + (i + 1), local: true }); });
+  }
+  function dealStats(d) {
+    var v = d.values || {}, a = {}; SPECS.forEach(function (sp) { var n = Number(String(v[sp[0]] == null ? '' : v[sp[0]]).replace(/[\s,$]/g, '')); a[sp[0]] = isFinite(n) && String(v[sp[0]]).trim() !== '' ? n : sp[2]; });
+    var m = C.model(a); if (m.error) return null;
+    return { m: m, rating: C.rate(m) };
+  }
+  function fmtDate(d) {
+    var t = d.savedAt || d.created_at || d.updated_at; if (!t) return '';
+    var dt = new Date(typeof t === 'number' && t < 1e12 ? t * 1000 : t); if (isNaN(dt.getTime())) return '';
+    return dt.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  }
+  function listingLink(url, text) {
+    var u = httpUrl(url); if (!u) return null;
+    var a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'view-listing'; a.textContent = text; return a;
+  }
+  function deleteSaved(d) {
+    if (!d.local) { window.BDA.api('DELETE', 'deals/' + d.id).then(refreshCloud).catch(function (e) { $('save-msg').textContent = e.message; }); }
+    else { var x = window.BDA.localDeals(); x.splice(d.id, 1); window.BDA.setLocalDeals(x); renderSaved(); }
+  }
+  function renderDrawer(list, user) {
+    var box = $('drawer-list'); if (!box) return;
+    var note = $('drawer-note'); if (note) note.textContent = user ? 'Saved to your account, so you can open them on any device.' : 'Saved deals stay in this browser on this device.';
+    var rows = list.map(function (d) {
+      var card = document.createElement('article'); card.className = 'deal-card';
+      var top = document.createElement('div'); top.className = 'deal-card-top';
+      var nm = document.createElement('strong'); nm.className = 'deal-card-name'; nm.textContent = d.name; top.append(nm);
+      var st = dealStats(d);
+      if (st && st.rating) { var pill = document.createElement('span'); pill.className = 'rating-pill rating-small rating-' + st.rating.tier; pill.textContent = st.rating.label; top.append(pill); }
+      card.append(top);
+      var meta = document.createElement('dl'); meta.className = 'deal-card-meta';
+      var v = d.values || {};
+      [['Asking price', v.price != null && v.price !== '' ? F.money(Number(String(v.price).replace(/[\s,$]/g, ''))) : 'N/A'],
+       ['SDE / cash flow', v.earnings != null && v.earnings !== '' ? F.money(Number(String(v.earnings).replace(/[\s,$]/g, ''))) : 'N/A'],
+       ['DSCR', st && isFinite(st.m.dscr) ? F.ratio(st.m.dscr) + 'x' : 'N/A'],
+       ['Saved', fmtDate(d) || 'n/a']].forEach(function (kv) { var w = document.createElement('div'); var dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = kv[0]; dd.textContent = kv[1]; w.append(dt, dd); meta.append(w); });
+      card.append(meta);
+      var acts = document.createElement('div'); acts.className = 'deal-card-acts';
+      var ld = document.createElement('button'); ld.type = 'button'; ld.className = 'btn small'; ld.textContent = 'Load'; ld.onclick = function () { loadDeal(d); closeDrawer(); }; acts.append(ld);
+      var del = document.createElement('button'); del.type = 'button'; del.className = 'btn small ghost'; del.textContent = 'Delete'; del.onclick = function () { deleteSaved(d); }; acts.append(del);
+      var lk = listingLink(d.url, 'View listing \u2197'); if (lk) acts.append(lk);
+      card.append(acts); return card;
+    });
+    box.replaceChildren.apply(box, rows.length ? rows : [Object.assign(document.createElement('p'), { className: 'muted', textContent: 'No saved deals yet. Use "Save deal" in section 4 to keep the deal you are working on.' })]);
+  }
+  var drawerOpener = null;
+  function openDrawer() {
+    var dr = $('saved-drawer'); if (!dr) return;
+    drawerOpener = document.activeElement; dr.hidden = false; $('drawer-backdrop').hidden = false; document.body.classList.add('drawer-open');
+    renderSaved(); $('drawer-close').focus();
+  }
+  function closeDrawer() {
+    var dr = $('saved-drawer'); if (!dr || dr.hidden) return;
+    dr.hidden = true; $('drawer-backdrop').hidden = true; document.body.classList.remove('drawer-open');
+    if (drawerOpener && drawerOpener.focus) drawerOpener.focus();
+  }
+  if ($('nav-saved')) { $('nav-saved').hidden = false; $('nav-saved').onclick = openDrawer; }
+  if ($('drawer-close')) $('drawer-close').onclick = closeDrawer;
+  if ($('drawer-backdrop')) $('drawer-backdrop').onclick = closeDrawer;
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); });
+
   function renderSaved() {
-    var box = $('saved'), user = window.BDA.user;
-    var list = user ? cloud : window.BDA.localDeals().map(function (d, i) { return { id: i, name: d.name || d.url || 'Deal ' + (i + 1), values: d.values, url: d.url, basis: d.basis, local: true }; });
+    var user = window.BDA.user, box = $('saved');
+    var list = savedList();
     $('saved-title').textContent = user ? 'Your saved deals' : 'Saved on this device';
     var rows = list.map(function (d) {
       var row = document.createElement('div'); row.className = 'saved-row';
       var nm = document.createElement('span'); nm.textContent = d.name; row.append(nm);
+      var st = dealStats(d);
+      if (st && st.rating) { var pill = document.createElement('span'); pill.className = 'rating-pill rating-small rating-' + st.rating.tier; pill.textContent = st.rating.label; row.append(pill); }
+      var lk = listingLink(d.url, 'View listing \u2197'); if (lk) row.append(lk);
       var b = document.createElement('button'); b.className = 'btn small ghost'; b.textContent = 'Load'; b.onclick = function () { loadDeal(d); }; row.append(b);
-      var del = document.createElement('button'); del.className = 'btn small ghost'; del.textContent = 'Delete'; del.onclick = function () {
-        if (user) { window.BDA.api('DELETE', 'deals/' + d.id).then(refreshCloud).catch(function (e) { $('save-msg').textContent = e.message; }); }
-        else { var x = window.BDA.localDeals(); x.splice(d.id, 1); window.BDA.setLocalDeals(x); renderSaved(); }
-      }; row.append(del); return row;
+      var del = document.createElement('button'); del.className = 'btn small ghost'; del.textContent = 'Delete'; del.onclick = function () { deleteSaved(d); }; row.append(del); return row;
     });
     box.replaceChildren.apply(box, rows.length ? rows : [Object.assign(document.createElement('p'), { className: 'muted', textContent: 'No saved deals yet.' })]);
+    var cnt = $('saved-count'); if (cnt) cnt.textContent = String(list.length);
+    var nb = $('nav-saved'); if (nb) nb.setAttribute('aria-label', 'Saved deals (' + list.length + ')');
+    renderDrawer(list, user);
     var hint = $('guest-hint'); if (hint) hint.hidden = !!user;
     var acct = $('account-link'); if (acct) acct.hidden = !user;
   }
   function refreshCloud() { return window.BDA.api('GET', 'deals').then(function (j) { cloud = j.deals; renderSaved(); }).catch(function () { cloud = []; renderSaved(); }); }
-  function saveDeal() {
-    var msg = $('save-msg'); msg.textContent = '';
-    if (!last || last.error) { msg.textContent = 'Fix the inputs before saving.'; return; }
-    var name = $('deal-name').value.trim();
-    if (!name) { msg.textContent = 'Give the deal a name first.'; $('deal-name').focus(); return; }
-    var body = { name: name, industry: industry, url: $('url').value, basis: $('basis').value, values: read() };
+  function defaultDealName() {
+    var p = read().price;
+    return 'Deal' + (isFinite(p) && p > 0 ? ' \u00b7 ' + F.money(p) + ' asking' : '') + ' \u00b7 ' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+  function saveDeal(quick) {
+    var msg = $('save-msg'), q = $('save-quick-msg'); msg.textContent = ''; if (q) q.textContent = '';
+    if (!last || last.error) { msg.textContent = 'Fix the inputs before saving.'; if (q) q.textContent = 'Enter an asking price and cash flow before saving.'; return; }
+    var name = $('deal-name').value.trim() || defaultDealName();
+    if ($('deal-name').value.trim() === '') $('deal-name').value = name;
+    var body = { name: name, industry: industry, url: httpUrl($('url').value), basis: $('basis').value, values: read() };
+    var done = function (t) { msg.textContent = t; if (q) { q.textContent = 'Saved!'; setTimeout(function () { if (q.textContent === 'Saved!') q.textContent = ''; }, 2500); } };
     if (window.BDA.user) {
-      window.BDA.api('POST', 'deals', body).then(function () { msg.textContent = 'Saved to your account.'; $('deal-name').value = ''; return refreshCloud(); }).catch(function (e) { msg.textContent = e.message; });
+      window.BDA.api('POST', 'deals', body).then(function () { done('Saved to your account.'); return refreshCloud(); }).catch(function (e) { msg.textContent = e.message; });
     } else {
-      var x = window.BDA.localDeals(); x.push({ name: name, url: body.url, basis: body.basis, values: body.values }); window.BDA.setLocalDeals(x);
-      msg.textContent = 'Saved on this device. Create a free account to keep deals on any device and compare them.'; $('deal-name').value = ''; renderSaved();
+      var x = window.BDA.localDeals(); x.push({ name: name, url: body.url, basis: body.basis, values: body.values, savedAt: new Date().toISOString() }); window.BDA.setLocalDeals(x);
+      done('Saved on this device. Create a free account to keep deals on any device and compare them.'); renderSaved();
     }
   }
+  if ($('save-quick')) $('save-quick').onclick = function () { saveDeal(true); };
   $('save').onclick = saveDeal;
   $('deal-name').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveDeal(); } });
   window.BDA.onAuth(function (u) { if (u) refreshCloud(); else { cloud = []; renderSaved(); } });
@@ -606,7 +699,10 @@
   function q(v) { var s = String(v); if (/^[=+\-@\t\r]/.test(s) && isNaN(Number(s))) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; }
   $('export').onclick = function () {
     if (!last || last.error) { $('save-msg').textContent = 'Fix the inputs before exporting.'; return; }
-    var rows = [['Business Acquisition Deal Analyzer export'], ['Earnings basis', $('basis').value], ['Listing URL', $('url').value], [], ['Inputs']];
+    var rows = [['Business Acquisition Deal Analyzer export'], ['Earnings basis', $('basis').value]];
+    var lu = httpUrl($('url').value); if (lu) rows.push(['Listing URL', lu]);
+    if ($('deal-name') && $('deal-name').value.trim()) rows.push(['Deal name', $('deal-name').value.trim()]);
+    rows.push([], ['Inputs']);
     SPECS.forEach(function (s) { rows.push([s[1], $(s[0]).value]); });
     rows.push([], ['Results']); last.rows.forEach(function (r) { rows.push(r.slice(0, 2)); });
     rows.push([], ['Five-year projection'], ['Year', 'Revenue', 'Cash after debt']); last.projection.forEach(function (p) { rows.push([p.year, Math.round(p.revenue), Math.round(p.cash)]); });

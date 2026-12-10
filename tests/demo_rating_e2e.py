@@ -71,6 +71,20 @@ with sync_playwright() as p:
         ok('about the same' in val, T + ' valuation note: close to the asking price', val[-100:])
         setv(pg, dict(price='400000', earnings='160000'))
         ok(pg.evaluate('document.documentElement.scrollWidth') <= vp['width'] + 1, T + ' no horizontal overflow with captions')
+        def dscr_card(): return [c for c in pg.locator('#results .metric').all_inner_texts() if c.startswith('Debt coverage')][0]
+        def setx(**kw):
+            for k, v in kw.items(): pg.fill('#' + k, v); pg.dispatch_event('#' + k, 'input')
+        D0 = dict(BASEVALS, price='400000', revenue='900000')
+        for e, want in (('200000', '\u2014a strong cushion, well above the typical 1.25x SBA lender minimum.'), ('78000', '\u2014meets the typical 1.25x SBA lender minimum.'),
+                        ('55000', '\u2014a thin cushion, below the typical 1.25x SBA lender minimum.'), ('45000', '\u2014not enough to cover annual loan payments (well below the typical 1.25x SBA lender minimum).')):
+            setx(**dict(D0, down='20', salary='0', earnings=e))
+            card = dscr_card(); shown = card.split('\n')[1]; xx = shown[:-1]
+            ok(('At ' + xx + 'x, the business generates $' + xx + ' in cash flow for every $1.00 of annual loan payments' + want) in card, T + f' DSCR card explanation matches {shown} tier', card.replace('\n', ' | '))
+        setx(salary='300000', earnings='200000')
+        card = dscr_card(); ok('has negative cash flow, so it does not cover its annual loan payments (well below' in card and '$-' not in card, T + ' DSCR card: negative DSCR wording', card.replace('\n', ' | '))
+        setx(down='100', salary='0')
+        ok(dscr_card().split('\n')[1] == 'N/A' and 'No loan payments entered, so debt coverage doesn\u2019t apply.' in dscr_card(), T + ' DSCR card: no-debt wording', dscr_card().replace('\n', ' | '))
+        setx(down='20')
         pg.locator('#results').screenshot(path=f'/tmp/bda_results_{name.split()[0]}.png')
         # ---------- home: 9-step browser-frame demo ----------
         pg.goto(BASE + '/', wait_until='networkidle')
@@ -95,7 +109,7 @@ with sync_playwright() as p:
             time.sleep(0.05)
         dur = time.time() - t0; clicks = pg.evaluate('window.__clicks')
         ok(sorted(got) == list(range(1, 10)), T + ' autoplay passes through steps 1 to 9 in order', sorted(got))
-        ok(10.5 <= dur <= 17, T + f' pacing: whole journey in ~{dur:.1f}s (target ~11-13s plus load)')
+        ok(15.5 <= dur <= 20.5, T + f" pacing: whole journey in ~{dur:.1f}s (target ~17-18s plus load)")
         ok(cursor_on and clicks == 10, T + f' animated cursor visible; one click ripple per target ({clicks}: 9 steps, step 5 has 2)')
         ok(menu_seen, T + ' step 5 opens the puzzle-piece menu before pinning')
         for k, (sc, url) in want.items():
@@ -122,10 +136,15 @@ with sync_playwright() as p:
         pg.click('.demo-pill[data-step="4"]')
         ok(pg.inner_text('#demo-stepnow').startswith('Step 4 of 9') and pg.get_attribute('#bframe', 'data-scene') == 'cws' and pg.get_attribute('#bframe', 'data-added') == '1', T + ' step pill jumps to step 4')
         pg.click('#demo-prev'); ok(pg.inner_text('#demo-stepnow').startswith('Step 3 of 9') and pg.get_attribute('#bframe', 'data-added') == '0', T + ' Prev goes back to step 3')
-        pg.click('#demo-next'); time.sleep(2.2); ok(pg.inner_text('#demo-stepnow').startswith('Step 4 of 9') and pg.get_attribute('#bframe', 'data-added') == '1', T + ' Next animates step 4')
+        pg.click('#demo-next'); time.sleep(3.6); ok(pg.inner_text('#demo-stepnow').startswith('Step 4 of 9') and pg.get_attribute('#bframe', 'data-added') == '1', T + ' Next animates step 4')
         pg.click('#demo-play'); time.sleep(0.5); ok(pg.inner_text('#demo-play').endswith('Pause'), T + ' Play shows Pause while playing')
-        pg.click('#demo-play'); time.sleep(3.0); s1 = pg.inner_text('#demo-stepnow'); time.sleep(2.0); s2 = pg.inner_text('#demo-stepnow')
+        pg.click('#demo-play'); time.sleep(4.5); s1 = pg.inner_text('#demo-stepnow'); time.sleep(2.0); s2 = pg.inner_text('#demo-stepnow')
         ok(s1 == s2 and 'Resume' in pg.inner_text('#demo-play'), T + ' Pause stops after the click in flight and offers Resume', (s1, s2))
+        pg.click('.demo-pill[data-step="9"]')
+        ok(pg.locator('#demo-rewatch').is_visible() and 'Rewatch demo' in pg.inner_text('#demo-rewatch') and 'Rewatch demo' in pg.inner_text('#demo-replay'), T + ' prominent Rewatch demo button under the Step 9 scorecard, and in the controls bar')
+        pg.click('#demo-rewatch'); t0_rw = time.time()
+        while time.time() - t0_rw < 40 and not pg.inner_text('#demo-stepnow').startswith('Step 9 of 9'): time.sleep(0.1)
+        ok(pg.inner_text('#demo-stepnow').startswith('Step 9 of 9'), T + ' Rewatch demo replays the whole journey from Step 1 to Step 9')
         pg.click('#demo-replay'); time.sleep(0.4); ok(pg.inner_text('#demo-stepnow').startswith('Step 0') or pg.inner_text('#demo-stepnow').startswith('Step 1'), T + ' Replay restarts from the beginning')
         pg.click('.demo-pill[data-step="9"]'); pg.click('#demo-load')
         time.sleep(1.2)
@@ -143,7 +162,7 @@ with sync_playwright() as p:
             t0 = time.time(); pg.click('#demo-overlay')
             while time.time() - t0 < 25 and not pg.inner_text('#demo-stepnow').startswith('Step 9 of 9'): time.sleep(0.1)
             dur = time.time() - t0
-            ok(10.5 <= dur <= 17, T + f' /extension/ full 9-step journey plays by itself ({dur:.1f}s)')
+            ok(15.5 <= dur <= 20.5, T + f" /extension/ full 9-step journey plays by itself ({dur:.1f}s, target ~17-18s)")
         else:
             pg.click('.demo-pill[data-step="9"]')
         pg.wait_for_selector('#demo-result', state='visible', timeout=3000)
@@ -165,5 +184,7 @@ with sync_playwright() as p:
         dis = pg.inner_text('#rating + .rating-disclaimer').lower()
         ok(a == 'Amazing Deal' and bd == 'Bad Deal' and all(s.lower() in dis for s in DISC) and pg.locator('#results .metric-desc').count() == 11 and 'annual earnings \u00d7 your assumed earnings multiple' in pg.inner_text('#results') and 'With your numbers' in pg.inner_text('#results') and 'How the Deal Rating works' in pg.inner_text('.rating-how summary'), T + ' rating tiers + disclaimer + 11 captions', (a, bd))
         ok(pg.locator('#demo').count() == 0, T + ' no demo clutter on industry pages')
+        dc = [c for c in pg.locator('#results .metric').all_inner_texts() if c.startswith('Debt coverage')][0]
+        ok('in cash flow for every $1.00 of annual loan payments' in dc and 'typical 1.25x SBA lender minimum' in dc, T + ' DSCR card explanation present', dc.replace(chr(10), ' | '))
     ctx.close(); b.close()
 print(f'DEMO/RATING E2E: {passed} passed, {failed} failed'); sys.exit(1 if failed else 0)

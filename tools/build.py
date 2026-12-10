@@ -43,7 +43,9 @@ def calc_example(values):
 money = lambda x: ('-' if round(x) < 0 else '') + '${:,.0f}'.format(abs(x))
 ratio = lambda x: '{:.2f}'.format(x)
 
-HEADER = '''<a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="/">Deal Analyzer</a><nav aria-label="Main"><a href="/#calculators">Calculators</a><a href="/extension/" class="nav-ext">Extension</a><a href="/account/" id="nav-account" hidden>My deals</a><button type="button" class="linkbtn" id="nav-login" data-auth="login">Log in</button><button type="button" class="btn small" id="nav-signup" data-auth="signup">Sign up free</button><button type="button" class="linkbtn" id="nav-logout" hidden>Log out</button></nav></header>'''
+HEADER = '''<a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="/">Deal Analyzer</a><nav aria-label="Main"><a href="/#calculators">Calculators</a><a href="/extension/" class="nav-ext">Extension</a><a href="/account/" id="nav-account" hidden>My deals</a><button type="button" class="linkbtn" id="nav-login" data-auth="login">Log in</button><button type="button" class="btn small" id="nav-signup" data-auth="signup">Sign up free</button><button type="button" class="linkbtn" id="nav-logout" hidden>Log out</button><button type="button" class="btn small nav-saved" id="nav-saved" hidden aria-haspopup="dialog" aria-controls="saved-drawer">Saved deals <span class="count-badge" id="saved-count">0</span></button></nav></header>
+<div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+<aside class="drawer" id="saved-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-h" hidden><div class="drawer-head"><h2 id="drawer-h">Saved deals</h2><button type="button" class="drawer-close" id="drawer-close" aria-label="Close saved deals">&times;</button></div><p class="muted small" id="drawer-note">Saved deals stay in this browser on this device.</p><div id="drawer-list" class="drawer-list"></div></aside>'''
 def footer():
     links = ''.join('<a href="/%s/">%s</a>' % (i['slug'], esc(i['short'])) for i in INDUSTRIES)
     return ('<footer><nav class="foot-links" aria-label="All calculators">%s</nav><p>Educational estimates only. Not financial, legal or tax advice. Listing data is unverified. '
@@ -134,6 +136,7 @@ def calc_block(preset, demo=False):
 </div>
 <div id="panel-type" class="panel" role="tabpanel" aria-labelledby="tab-type" hidden><p><strong>Type your numbers in the three big boxes in step 2.</strong> You can type 450000, $450,000, 450k or 1.2M. The results update as you type.</p></div>
 <p id="status" role="status" class="status muted">Nothing is read from any website. Verify all figures.</p></section>
+<p class="view-listing-row" id="view-listing-row" hidden><a class="view-listing" id="view-listing" href="#" target="_blank" rel="noopener noreferrer">View original listing &#8599;</a></p>
 <section id="key-numbers" aria-labelledby="key-h"><h2 id="key-h">2. Your three key numbers</h2>
 <p id="sample-banner" class="callout sample-banner" role="status" hidden><strong>Sample listing loaded:</strong> edit any number or <button type="button" class="linkbtn" id="sample-clear">clear it to analyze your own deal</button>. This is an illustrative example, not a real listing.</p>
 <p id="example-note" class="callout">These start as <strong>example numbers</strong>. Replace them with your deal using one of the three ways above.</p>
@@ -156,7 +159,7 @@ def calc_block(preset, demo=False):
 <h3>Five-year projection</h3><div class="scroll"><table><thead><tr><th>Year</th><th>Revenue</th><th>Cash after debt</th></tr></thead><tbody id="projection"></tbody></table></div>
 <details><summary>Loan amortization by year (bank loan plus seller note)</summary><div class="scroll"><table><thead><tr><th>Year</th><th>Payments</th><th>Interest</th><th>Principal</th><th>Ending balance</th></tr></thead><tbody id="amort"></tbody></table></div></details>
 <h3>Due diligence</h3><ul><li>Reconcile three years of tax returns, bank statements and financials.</li><li>Verify add-backs, owner workload, customer concentration and recurring revenue.</li><li>Check lease assignment, licenses, liabilities, inventory and working capital.</li><li>For digital assets, verify traffic, churn, source code rights and platform dependencies.</li></ul>
-<div class="actions"><button type="button" class="btn ghost" id="export">Export CSV</button><button type="button" class="btn ghost" id="print">Print / save PDF</button></div></section>
+<div class="actions"><button type="button" class="btn" id="save-quick">Save deal</button><button type="button" class="btn ghost" id="export">Export CSV</button><button type="button" class="btn ghost" id="print">Print / save PDF</button><span id="save-quick-msg" class="saved-flash" role="status"></span></div><p class="print-url" id="print-url" hidden></p></section>
 <section aria-labelledby="sv-h"><h2 id="sv-h">5. Save and compare deals</h2>
 <div class="savebox"><label for="deal-name">Deal name<input id="deal-name" maxlength="100" placeholder="e.g. Oak Street laundromat" autocomplete="off"></label><button type="button" class="btn" id="save">Save deal</button></div><p id="save-msg" class="muted" role="status"></p>
 <p id="guest-hint" class="callout" data-guest-only>Saved on this device only. <button type="button" class="linkbtn" data-auth="signup">Create a free account</button> to keep deals on any device, compare them side by side and opt in to free Treasury rate alerts. No credit card.</p>

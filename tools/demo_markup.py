@@ -42,9 +42,9 @@ def demo_block(mode):
 <div class="bf-cursor" id="bf-cursor" aria-hidden="true">@CURSOR@</div>
 <button type="button" class="bf-play" id="demo-overlay" aria-label="Play the demo">&#9654; Play the 9-step demo</button>
 </div>
-<p class="demo-stepnow" id="demo-stepnow" role="status" aria-live="polite"><strong>Step 0 of 9</strong> <span>Press Play: 9 clicks, about 12 seconds.</span></p>
+<p class="demo-stepnow" id="demo-stepnow" role="status" aria-live="polite"><strong>Step 0 of 9</strong> <span>Press Play: 9 clicks, about 18 seconds.</span></p>
 <div class="demo-pills" role="group" aria-label="Jump to a step">@PILLS@</div>
-<div class="demo-controls" role="group" aria-label="Demo controls"><button type="button" class="btn" id="demo-play">&#9654; Play</button><button type="button" class="btn ghost" id="demo-prev">&#8249; Prev</button><button type="button" class="btn ghost" id="demo-next">Next &#8250;</button><button type="button" class="btn ghost" id="demo-replay">&#8635; Replay</button></div>
+<div class="demo-controls" role="group" aria-label="Demo controls"><button type="button" class="btn" id="demo-play">&#9654; Play</button><button type="button" class="btn ghost" id="demo-prev">&#8249; Prev</button><button type="button" class="btn ghost" id="demo-next">Next &#8250;</button><button type="button" class="btn ghost" id="demo-replay">&#8635; Rewatch demo</button></div>
 <p class="demo-ctas"><a class="btn big" href="@CWS@" target="_blank" rel="noopener" id="demo-install">Install Free Chrome Extension</a>@EXTRA@</p>
 <p id="demo-status" class="demo-status" role="status" aria-live="polite"></p>
 <div id="demo-result" class="demo-result" hidden>
@@ -52,6 +52,7 @@ def demo_block(mode):
 <div id="demo-score" class="demo-tiles"></div>
 <p id="demo-why" class="rating-why-line"></p>
 <p class="rating-disclaimer demo-disclaimer"><strong>Disclaimer:</strong> @DISC@</p>
+<p class="demo-rewatch-row"><button type="button" class="btn big demo-rewatch" id="demo-rewatch" hidden>&#8635; Rewatch demo</button></p>
 <p class="muted small">Example assumptions: SBA 7(a)-style loan, 10% down, 10 years at 10.5%, $5,000 closing costs, $10,000 working capital, a $120,000 manager hired to replace the owner. Not a lender quote and not advice.@HOMENOTE@</p>
 </div>
 </div>"""

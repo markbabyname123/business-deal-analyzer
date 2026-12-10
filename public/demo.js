@@ -30,7 +30,7 @@
   // Cursor targets per step; "pre" is applied the moment the click lands.
   var ACTS = [null,
     [{ t: '#t-link' }], [{ t: '#t-try' }], [{ t: '#t-ext' }], [{ t: '#t-add', pre: { added: 1 } }],
-    [{ t: '#t-puzzle', pre: { menu: 1 }, rest: 280 }, { t: '#t-pin', pre: { pinned: 1 }, rest: 480 }],
+    [{ t: '#t-puzzle', pre: { menu: 1 }, rest: 110 }, { t: '#t-pin', pre: { pinned: 1 }, rest: 180 }],
     [{ t: '#t-url' }], [{ t: '#t-listing' }], [{ t: '#t-pinicon', pre: { popup: 1 } }], [{ t: '#t-open' }]];
   var money = function (n) { return '$' + Math.round(n).toLocaleString('en-US'); };
   var token = 0, playing = false, cur = 0, filled = false;
@@ -69,7 +69,7 @@
     var line = $('#demo-stepnow');
     if (line) line.replaceChildren.apply(line, (function () {
       var a = document.createElement('strong'), b = document.createElement('span');
-      if (cur === 0) { a.textContent = 'Step 0 of 9'; b.textContent = 'Press Play: 9 clicks, about 12 seconds.'; }
+      if (cur === 0) { a.textContent = 'Step 0 of 9'; b.textContent = 'Press Play: 9 clicks, about 18 seconds.'; }
       else { a.textContent = 'Step ' + cur + ' of 9'; b.textContent = CAPTION[cur]; }
       return [a, b];
     })());
@@ -78,6 +78,7 @@
       if (k === cur) p.setAttribute('aria-current', 'step'); else p.removeAttribute('aria-current');
       p.classList.toggle('done', k < cur);
     });
+    $$('.demo-rewatch').forEach(function (b) { b.hidden = cur < 9; });
     var play = $('#demo-play');
     if (play) play.textContent = playing ? '\u275A\u275A Pause' : (cur >= 9 ? '\u21BB Play again' : cur > 0 ? '\u25B6 Resume' : '\u25B6 Play');
     $('#demo-prev').disabled = cur <= 0; $('#demo-next').disabled = cur >= 9;
@@ -114,15 +115,15 @@
     for (var i = 0; i < acts.length; i++) {
       var a = acts[i], el = $(a.t); if (!el) break;
       var p = centre(el); place(p.x, p.y); el.classList.add('hot');
-      if (!(await wait(560, t))) return false;
+      if (!(await wait(810, t))) return false;
       cursor.classList.remove('click'); void cursor.offsetWidth; cursor.classList.add('click');
-      if (!(await wait(170, t))) return false;
+      if (!(await wait(215, t))) return false;
       el.classList.remove('hot');
       if (a.pre) Object.keys(a.pre).forEach(function (k) { setData(k, a.pre[k]); });
-      if (!(await wait(a.rest || 380, t))) return false;
+      if (!(await wait(a.rest || 560, t))) return false;
     }
     render(n, true);
-    return wait(150, t);
+    return wait(260, t);
   }
   function stop() { token++; playing = false; }
   async function loop(t) {
@@ -140,7 +141,7 @@
   $('#demo-overlay').addEventListener('click', play);
   $('#demo-prev').addEventListener('click', function () { var n = Math.max(cur - 1, 0); jump(n); });
   $('#demo-next').addEventListener('click', function () { stop(); var t = token; render(cur, true); if (cur < 9) { updateUi(); animateTo(cur + 1, t); } });
-  $('#demo-replay').addEventListener('click', function () { stop(); render(0); play(); });
+  $$('#demo-replay, .demo-rewatch').forEach(function (b) { b.addEventListener('click', function () { stop(); render(0); play(); }); });
   $$('.demo-pill').forEach(function (p) { p.addEventListener('click', function () { jump(Number(p.getAttribute('data-step'))); }); });
   var load = $('#demo-load'); if (load) load.addEventListener('click', function () { fillCalculator(true); });
   var wrap = document.getElementById('demo-wrap');
