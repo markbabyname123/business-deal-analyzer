@@ -48,7 +48,7 @@ def footer():
     links = ''.join('<a href="/%s/">%s</a>' % (i['slug'], esc(i['short'])) for i in INDUSTRIES)
     return ('<footer><nav class="foot-links" aria-label="All calculators">%s</nav><p>Educational estimates only. Not financial, legal or tax advice. Listing data is unverified. '
             'Not affiliated with BizBuySell, Flippa or any marketplace. Treasury data: US Department of the Treasury. '
-            '<a href="/extension/">Get the free browser extension</a> · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></p></footer>') % links
+            '<a href="https://chromewebstore.google.com/detail/business-deal-analyzer-li/poecomooaaiijgoipekeiibfbjgfcgkb" target="_blank" rel="noopener">Add to Chrome (Free)</a> · <a href="/extension/">Extension &amp; bookmark button</a> · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></p></footer>') % links
 
 def head(title, desc, path, extra_ld=None, noindex=False, js=()):
     url = BASE + path
@@ -73,7 +73,7 @@ def calc_block(preset):
 <button type="button" role="tab" class="method" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1"><strong>Paste text</strong><span>Copy the listing text and paste it in</span></button>
 <button type="button" role="tab" class="method" id="tab-type" aria-controls="panel-type" aria-selected="false" tabindex="-1"><strong>Type numbers</strong><span>Just three boxes. Nothing to upload</span></button>
 </div>
-<p class="ext-cta">Looking at listings on a computer? <a href="/extension/">Get the free browser extension</a>: one click on a listing fills these boxes.</p>
+<p class="ext-cta">Looking at listings on a computer? <a href="https://chromewebstore.google.com/detail/business-deal-analyzer-li/poecomooaaiijgoipekeiibfbjgfcgkb" target="_blank" rel="noopener">Add the free Chrome extension</a>: one click on a listing fills these boxes. <a href="/extension/">Setup and bookmark button</a></p>
 <input type="file" id="shot-file" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true"><input type="file" id="shot-cam-file" class="vh" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
 <div id="panel-shot" class="panel" role="tabpanel" aria-labelledby="tab-shot">
 <div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop, paste or choose a screenshot of the listing">

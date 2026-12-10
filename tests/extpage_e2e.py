@@ -26,13 +26,14 @@ with sync_playwright() as p:
         ctx = b.new_context(**(args or dict(p.devices['iPhone 14']))); pg = ctx.new_page(); errs = []
         pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'cloudflareinsights' not in m.text and '/api/' not in m.text and '404' not in m.text else None)
         T = f'[{name}]'
+        CWS = 'https://chromewebstore.google.com/detail/business-deal-analyzer-li/poecomooaaiijgoipekeiibfbjgfcgkb'
         pg.goto(BASE + '/#calculator', wait_until='networkidle')
         ok(pg.locator('header nav a[href="/extension/"]').count() == 1, T + ' nav has the extension link')
-        ok(pg.locator('footer a[href="/extension/"]').inner_text() == 'Get the free browser extension', T + ' footer link "Get the free browser extension"')
-        ok(pg.locator('.ext-cta a[href="/extension/"]').is_visible(), T + ' calculator shows "Get the free browser extension" link')
+        ok(pg.locator('footer a[href="' + CWS + '"][target="_blank"]').inner_text() == 'Add to Chrome (Free)', T + ' footer link "Add to Chrome (Free)" -> Chrome Web Store')
+        ok(pg.locator('.ext-cta a[href="' + CWS + '"][target="_blank"]').is_visible(), T + ' calculator banner -> Chrome Web Store')
         ok(pg.evaluate('document.documentElement.scrollWidth') <= pg.viewport_size['width'] + 1, T + ' calculator: no horizontal overflow with the new nav link')
-        pg.locator('.ext-cta a').click(); pg.wait_for_load_state('networkidle')
-        ok(pg.url.endswith('/extension/') and 'Get the free browser extension' in pg.inner_text('h1'), T + ' link opens the extension page')
+        pg.locator('header nav a[href="/extension/"]').click(); pg.wait_for_load_state('networkidle')
+        ok(pg.url.endswith('/extension/') and 'Get the free browser extension' in pg.inner_text('h1'), T + ' nav link opens the extension page')
         ok(pg.evaluate('document.documentElement.scrollWidth') <= pg.viewport_size['width'] + 1, T + ' extension page: no horizontal overflow')
         CWS = 'https://chromewebstore.google.com/detail/business-deal-analyzer-li/poecomooaaiijgoipekeiibfbjgfcgkb'
         ok(pg.locator('#dl-chrome').is_visible() and pg.get_attribute('#dl-chrome', 'href') == CWS and pg.get_attribute('#dl-chrome', 'target') == '_blank' and 'noopener' in (pg.get_attribute('#dl-chrome', 'rel') or '') and 'Add to Chrome (Free)' in pg.inner_text('#dl-chrome'), T + ' main button: Add to Chrome (Free) -> Chrome Web Store, new tab')
