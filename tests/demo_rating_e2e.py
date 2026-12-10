@@ -89,7 +89,13 @@ with sync_playwright() as p:
         # ---------- home: 9-step browser-frame demo ----------
         pg.goto(BASE + '/', wait_until='networkidle')
         ok(pg.locator('#demo-wrap').count() == 1 and not pg.locator('#demo').is_visible(), T + ' demo is collapsed by default (no hero clutter)')
+        pg.evaluate("() => { window.__clicks = 0; const cl = document.getElementById('bf-cursor').classList, o = cl.add; cl.add = function (...a) { if (a.indexOf('click') >= 0) window.__clicks++; return o.apply(this, a); }; }")
         pg.click('.demo-toggle'); ok(pg.locator('#demo').is_visible(), T + ' "Watch 1-Click Import Demo" opens the demo')
+        time.sleep(1.2)
+        fr = pg.locator('#bframe').bounding_box(); ctl = pg.locator('.demo-controls').bounding_box()
+        ok(fr is not None and fr['y'] >= -2 and fr['y'] < vp['height'] * 0.35, T + f' clicking the demo trigger scrolls the demo browser window to the top of the viewport (top={fr["y"]:.0f}px)', fr)
+        ok(ctl is not None and ctl['y'] + ctl['height'] <= vp['height'] + 2, T + ' the demo controls are in the viewport too', ctl)
+        ok(pg.evaluate('window.scrollY') > 0, T + ' page actually scrolled down to the demo')
         dt = pg.inner_text('#demo')
         ok('not a real site or listing' in dt and 'not affiliated with BizBuySell, Flippa' in dt and 'bizmarket-example.com' in pg.inner_text('#bframe') + 'bizmarket-example.com', T + ' labeled illustrative, no affiliation claimed')
         ok(pg.locator('#bframe .bf-tool').count() == 2 and pg.locator('#t-url').is_visible() and pg.locator('#bf-cursor').count() == 1, T + ' simulated browser: address bar, puzzle icon, pinned-icon slot, cursor')
@@ -99,7 +105,6 @@ with sync_playwright() as p:
                 4: ('cws', 'chromewebstore.google.com'), 5: ('cws', 'chromewebstore.google.com'), 6: ('market', 'bizmarket-example.com/businesses-for-sale'),
                 7: ('listing', 'bizmarket-example.com/listing/commercial-hvac-service'), 8: ('listing', 'bizmarket-example.com/listing'), 9: ('score', 'businessdealanalyzer.com/#calculator')}
         got = {}; menu_seen = False; cursor_on = False
-        pg.evaluate("() => { window.__clicks = 0; const cl = document.getElementById('bf-cursor').classList, o = cl.add; cl.add = function (...a) { if (a.indexOf('click') >= 0) window.__clicks++; return o.apply(this, a); }; }")
         while time.time() - t0 < 25:
             st = pg.evaluate("""() => { const f = document.getElementById('bframe'), c = document.getElementById('bf-cursor'); return [document.getElementById('demo-stepnow').innerText, f.dataset.scene, f.dataset.added, f.dataset.pinned, f.dataset.menu, f.dataset.popup, c.classList.contains('on'), c.classList.contains('click'), document.getElementById('bf-urltext').innerText]; }""")
             m = st[0].split(' of ')[0].replace('Step', '').strip()

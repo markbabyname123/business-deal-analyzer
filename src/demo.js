@@ -145,6 +145,27 @@
   $$('.demo-pill').forEach(function (p) { p.addEventListener('click', function () { jump(Number(p.getAttribute('data-step'))); }); });
   var load = $('#demo-load'); if (load) load.addEventListener('click', function () { fillCalculator(true); });
   var wrap = document.getElementById('demo-wrap');
-  if (wrap) wrap.addEventListener('toggle', function () { if (wrap.open && cur === 0 && !playing) play(); });
+  // When the demo is opened, bring the simulated browser window (and its controls) into view right away.
+  function stickyOffset() {
+    var off = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('body *'), function (el) {
+      if (el.closest && el.closest('#demo')) return;
+      var cs = getComputedStyle(el);
+      if (cs.position === 'fixed' || cs.position === 'sticky') { var r = el.getBoundingClientRect(); if (r.top <= 1 && r.height > 0 && r.bottom > off && r.width > window.innerWidth * 0.5) off = r.bottom; }
+    });
+    return off;
+  }
+  function scrollDemoIntoView() {
+    var target = frame;   // the simulated browser window
+    var off = stickyOffset() + 12;
+    var top = target.getBoundingClientRect().top + window.pageYOffset - off;
+    var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    try { window.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' }); } catch (e) { window.scrollTo(0, Math.max(0, top)); }
+  }
+  if (wrap) wrap.addEventListener('toggle', function () {
+    if (!wrap.open) return;
+    requestAnimationFrame(function () { scrollDemoIntoView(); });
+    if (cur === 0 && !playing) play();
+  });
   render(0);
 })();
