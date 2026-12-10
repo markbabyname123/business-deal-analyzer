@@ -34,9 +34,11 @@ with sync_playwright() as p:
         pg.locator('.ext-cta a').click(); pg.wait_for_load_state('networkidle')
         ok(pg.url.endswith('/extension/') and 'Get the free browser extension' in pg.inner_text('h1'), T + ' link opens the extension page')
         ok(pg.evaluate('document.documentElement.scrollWidth') <= pg.viewport_size['width'] + 1, T + ' extension page: no horizontal overflow')
-        for i in ('dl-chrome', 'dl-edge', 'dl-firefox'): ok(pg.locator('#' + i).is_visible(), T + f' {i} button visible')
+        CWS = 'https://chromewebstore.google.com/detail/business-deal-analyzer-li/poecomooaaiijgoipekeiibfbjgfcgkb'
+        ok(pg.locator('#dl-chrome').is_visible() and pg.get_attribute('#dl-chrome', 'href') == CWS and pg.get_attribute('#dl-chrome', 'target') == '_blank' and 'noopener' in (pg.get_attribute('#dl-chrome', 'rel') or '') and 'Add to Chrome (Free)' in pg.inner_text('#dl-chrome'), T + ' main button: Add to Chrome (Free) -> Chrome Web Store, new tab')
+        ok(pg.locator('a[href$=".zip"]').count() == 0, T + ' no ZIP download buttons')
         txt = pg.locator('main').text_content()   # includes the collapsed steps
-        ok(all(s in txt for s in ('chrome://extensions', 'Developer mode', 'Load unpacked', 'edge://extensions', 'about:debugging')), T + ' install steps for Chrome, Edge, Firefox')
+        ok(CWS in (pg.inner_html('main') or '') and 'Chrome Web Store' in txt and not any(s in txt for s in ('chrome://extensions', 'Load unpacked', 'Developer mode', 'being prepared')), T + ' install steps point to the Chrome Web Store, no unpacked/pending copy')
         ok('Add Bookmark' in txt and 'iPhone or iPad' in txt and 'paste the copied code' in txt, T + ' iPhone Safari bookmark steps')
         ok('activeTab' in txt and 'never send' in txt.replace('never sends', 'never send'), T + ' privacy note on the page')
         ok(pg.locator('img.shot-wide').evaluate('i => i.complete && i.naturalWidth === 1280'), T + ' screenshot image loads')

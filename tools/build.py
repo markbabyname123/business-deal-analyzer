@@ -244,30 +244,16 @@ EXT_BODY = """<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> â
 <h1>Get the free browser extension</h1>
 <p class="lead">Looking at a business for sale? Click the Deal Analyzer button in your browser toolbar. It reads the listing you are looking at, shows you the asking price, revenue, cash flow and more to check, then opens the analyzer with everything filled in.</p>
 <p><img class="shot-wide" src="/extension/screenshot-1.png" width="1280" height="800" alt="The extension popup showing the asking price, revenue and cash flow it found on a listing, with an Open in Deal Analyzer button" loading="lazy"></p>
-<div class="ext-dl"><a class="btn big" href="/extension/business-deal-analyzer-chrome.zip" download id="dl-chrome">Download for Chrome</a><a class="btn big ghost" href="/extension/business-deal-analyzer-edge.zip" download id="dl-edge">Download for Edge</a><a class="btn big ghost" href="/extension/business-deal-analyzer-firefox.zip" download id="dl-firefox">Download for Firefox</a></div>
+<div class="ext-dl"><a class="btn big" href="https://chromewebstore.google.com/detail/business-deal-analyzer-li/poecomooaaiijgoipekeiibfbjgfcgkb" target="_blank" rel="noopener" id="dl-chrome">Add to Chrome (Free)</a></div>
 <p class="muted small">Free. No account. Version %(ver)s. Works on any listing page you open yourself: it reads only that page, only when you click.</p>
 <section aria-labelledby="inst-h"><h2 id="inst-h">Install it (about a minute)</h2>
-<p>Store versions are being prepared. Until they are live, install the download directly:</p>
-<details class="more" open><summary><strong>Chrome</strong> (Windows, Mac, Chromebook)</summary><ol>
-<li>Click <strong>Download for Chrome</strong> above.</li>
-<li>Unzip the file: double-click it on a Mac, or right-click and choose <strong>Extract All</strong> on Windows. Keep the folder somewhere safe, for example Documents.</li>
-<li>Type <code>chrome://extensions</code> in the address bar and press Enter.</li>
-<li>Turn on <strong>Developer mode</strong> (top right).</li>
-<li>Click <strong>Load unpacked</strong> and choose the unzipped folder.</li>
+<p>The extension is live on the Chrome Web Store. Install it straight from the store, with no downloads or manual setup:</p>
+<ol>
+<li>Click <a href="https://chromewebstore.google.com/detail/business-deal-analyzer-li/poecomooaaiijgoipekeiibfbjgfcgkb" target="_blank" rel="noopener"><strong>Add to Chrome (Free)</strong></a> to open the Chrome Web Store listing.</li>
+<li>Click <strong>Add to Chrome</strong>, then <strong>Add extension</strong>.</li>
 <li>Click the puzzle-piece icon in the toolbar and pin <strong>Business Deal Analyzer</strong> so the button is always visible.</li>
-</ol></details>
-<details class="more"><summary><strong>Microsoft Edge</strong></summary><ol>
-<li>Click <strong>Download for Edge</strong> and unzip it.</li>
-<li>Type <code>edge://extensions</code> in the address bar.</li>
-<li>Turn on <strong>Developer mode</strong> (left side), click <strong>Load unpacked</strong> and choose the unzipped folder.</li>
-<li>Click the puzzle-piece icon and show the button in the toolbar.</li>
-</ol></details>
-<details class="more"><summary><strong>Firefox</strong></summary><ol>
-<li>Click <strong>Download for Firefox</strong> and unzip it.</li>
-<li>Type <code>about:debugging#/runtime/this-firefox</code> in the address bar.</li>
-<li>Click <strong>Load Temporary Add-on</strong> and choose the <code>manifest.json</code> file inside the unzipped folder.</li>
-<li>Firefox removes temporary add-ons when it restarts. A permanent version will come through Mozilla's free add-on store.</li>
-</ol></details>
+</ol>
+<p class="muted small">Works in Google Chrome and other Chromium browsers such as Microsoft Edge and Brave, on Windows, Mac and Chromebook. On Safari, or if you would rather not install anything, use the bookmark button below.</p>
 <h3>Using it</h3><ol><li>Open a business-for-sale listing in your browser, on any site.</li><li>Click the <strong>Deal Analyzer</strong> button in the toolbar.</li><li>Check the numbers it found and fix any that are wrong.</li><li>Click <strong>Open in Deal Analyzer</strong>. Your results appear straight away.</li></ol>
 </section>
 <section aria-labelledby="bm-h" id="bookmarklet-steps"><h2 id="bm-h">No extension? Use the bookmark button</h2>
