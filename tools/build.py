@@ -9,6 +9,9 @@ from industries import INDUSTRIES
 CFG = json.loads((ROOT / 'site.config.json').read_text())
 BASE = CFG['baseUrl'].rstrip('/'); NAME = CFG['siteName']
 OUT = ROOT / 'public'
+_rel = __import__('pathlib').Path(__file__).with_name('related.html')
+RELATED_HOME = _rel.read_text(encoding='utf-8').strip() if _rel.exists() else ''  # homepage-only block
+
 esc = lambda s: html.escape(str(s), quote=True)
 BUILD_DATE = (ROOT / 'data' / 'rates.json').exists() and json.loads((ROOT / 'data' / 'rates.json').read_text()).get('date') or datetime.date.today().isoformat()
 
@@ -172,7 +175,7 @@ def calc_block(preset, demo=False):
 
 def page(path, title, desc, body, ld=None, js=('calc.js', 'import.js', 'common.js'), noindex=False):
     d = OUT / path.strip('/'); d.mkdir(parents=True, exist_ok=True)
-    out = head(title, desc, path, ld, noindex) + HEADER + '<main id="main">' + body + '</main>' + footer() + scripts(*js) + '</body></html>'
+    out = head(title, desc, path, ld, noindex) + HEADER + '<main id="main">' + body + '</main>' + (RELATED_HOME if path == '/' else '') + footer() + scripts(*js) + '</body></html>'
     (d / 'index.html' if path != '/' else OUT / 'index.html').write_text(out)
 
 def faq_ld(faq): return {'@context': 'https://schema.org', '@type': 'FAQPage', 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in faq]}
