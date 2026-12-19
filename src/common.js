@@ -3,7 +3,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var listeners = [];
-  var BDA = window.BDA = { user: null, alerts: null, ready: null, onAuth: function (f) { listeners.push(f); if (BDA.loaded) f(BDA.user); } };
+  var BDA = window.BDA = { user: null, alerts: null, branding: null, ready: null, isPro: function () { return !!(BDA.user && (BDA.user.plan === 'pro_monthly' || BDA.user.plan === 'pro_lifetime')); }, onAuth: function (f) { listeners.push(f); if (BDA.loaded) f(BDA.user); } };
 
   BDA.api = function (method, path, body) {
     var opt = { method: method, credentials: 'same-origin', headers: {} };
@@ -13,7 +13,7 @@
     });
   };
   function setUser(j) {
-    BDA.user = j && j.user || null; BDA.alerts = j && j.alerts || null; BDA.loaded = true;
+    BDA.user = j && j.user || null; BDA.alerts = j && j.alerts || null; BDA.branding = j && j.branding || { firm_name: '', contact_line: '', logo_data_url: '' }; BDA.loaded = true;
     var a = $('nav-account'), li = $('nav-login'), su = $('nav-signup'), lo = $('nav-logout');
     if (a) a.hidden = !BDA.user; if (lo) lo.hidden = !BDA.user; if (li) li.hidden = !!BDA.user; if (su) su.hidden = !!BDA.user;
     document.querySelectorAll('[data-guest-only]').forEach(function (e) { e.hidden = !!BDA.user; });

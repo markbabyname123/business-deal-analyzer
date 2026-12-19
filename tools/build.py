@@ -29,7 +29,7 @@ shutil.copytree(ROOT / 'src' / 'ocr', OUT / 'ocr')   # old address, kept for any
 # Scripts and styles get content-hashed names (app.1a2b3c4d5e.js) and are cached forever; the HTML is never cached,
 # so every visit picks up the newest code. Plain names are still written (uncached) for anything that links to them directly.
 ASSET = {}
-for f in ['style.css', 'calc.js', 'import.js', 'shot.js', 'common.js', 'app.js', 'account.js', 'extpage.js', 'demo.js']:
+for f in ['style.css', 'calc.js', 'import.js', 'shot.js', 'common.js', 'app.js', 'account.js', 'extpage.js', 'demo.js', 'redeem.js']:
     data = (ROOT / 'src' / f).read_text()
     if f == 'shot.js': data = data.replace('/ocr/', '/%s/' % OCRDIR)
     stem, ext = f.rsplit('.', 1)
@@ -46,14 +46,14 @@ def calc_example(values):
 money = lambda x: ('-' if round(x) < 0 else '') + '${:,.0f}'.format(abs(x))
 ratio = lambda x: '{:.2f}'.format(x)
 
-HEADER = '''<a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="/">Deal Analyzer</a><nav aria-label="Main"><a href="/#calculators">Calculators</a><a href="/extension/" class="nav-ext">Extension</a><a href="/account/" id="nav-account" hidden>My deals</a><button type="button" class="linkbtn" id="nav-login" data-auth="login">Log in</button><button type="button" class="btn small" id="nav-signup" data-auth="signup">Sign up free</button><button type="button" class="linkbtn" id="nav-logout" hidden>Log out</button><button type="button" class="btn small nav-saved" id="nav-saved" hidden aria-haspopup="dialog" aria-controls="saved-drawer">Saved deals <span class="count-badge" id="saved-count">0</span></button></nav></header>
+HEADER = '''<a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="/">Deal Analyzer</a><nav aria-label="Main"><a href="/#calculators">Calculators</a><a href="/extension/" class="nav-ext">Extension</a><a href="/pricing/">Pricing</a><a href="/account/" id="nav-account" hidden>My deals</a><button type="button" class="linkbtn" id="nav-login" data-auth="login">Log in</button><button type="button" class="btn small" id="nav-signup" data-auth="signup">Sign up free</button><button type="button" class="linkbtn" id="nav-logout" hidden>Log out</button><button type="button" class="btn small nav-saved" id="nav-saved" hidden aria-haspopup="dialog" aria-controls="saved-drawer">Saved deals <span class="count-badge" id="saved-count">0</span></button></nav></header>
 <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
 <aside class="drawer" id="saved-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-h" hidden><div class="drawer-head"><h2 id="drawer-h">Saved deals</h2><button type="button" class="drawer-close" id="drawer-close" aria-label="Close saved deals">&times;</button></div><p class="muted small" id="drawer-note">Saved deals stay in this browser on this device.</p><div id="drawer-list" class="drawer-list"></div></aside>'''
 def footer():
     links = ''.join('<a href="/%s/">%s</a>' % (i['slug'], esc(i['short'])) for i in INDUSTRIES)
     return ('<footer><nav class="foot-links" aria-label="All calculators">%s</nav><p>Educational estimates only. Not financial, legal or tax advice. Listing data is unverified. '
             'Not affiliated with BizBuySell, Flippa or any marketplace. Treasury data: US Department of the Treasury. '
-            '<a href="https://chromewebstore.google.com/detail/business-deal-analyzer-li/poecomooaaiijgoipekeiibfbjgfcgkb" target="_blank" rel="noopener">Add to Chrome (Free)</a> · <a href="/extension/">Extension &amp; bookmark button</a> · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></p></footer>') % links
+            '<a href="https://chromewebstore.google.com/detail/business-deal-analyzer-li/poecomooaaiijgoipekeiibfbjgfcgkb" target="_blank" rel="noopener">Add to Chrome (Free)</a> · <a href="/extension/">Extension &amp; bookmark button</a> · <a href="/pricing/">Pricing</a> · <a href="/redeem/">Redeem code</a> · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></p></footer>') % links
 
 GA_TAG = ('<script async src="https://www.googletagmanager.com/gtag/js?id=G-LKMJJCFH9L"></script>'
           "<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-LKMJJCFH9L');</script>")
@@ -198,7 +198,47 @@ home_body = '''<section class="hero"><h1>Know the numbers before you buy a busin
 <ul class="feat"><li><strong>Save and name deals</strong><span>Keep every deal you analyze and come back to it from any device.</span></li><li><strong>Compare side by side</strong><span>Line up two to four saved deals on cash flow, coverage and payback.</span></li><li><strong>Free rate alerts</strong><span>Opt in to Treasury 10-year yield change alerts when you create an account.</span></li></ul></section>
 ''' + calc_block({'industry': ''}, True) + '''
 <section aria-labelledby="all-h"><h2 id="all-h">Free acquisition calculators by industry</h2><p>Each calculator uses the same transparent math with example numbers, valuation notes and a checklist for that kind of business.</p>''' + CALCS_GRID + '''</section>
-<section class="pro" aria-labelledby="pro-h"><h2 id="pro-h">Pro, coming soon</h2><p>We are exploring optional extras such as shareable deal reports and more alert types. The analyzer and the core account features stay free. Nothing to buy today.</p><button type="button" class="btn ghost" disabled>Pro: coming soon</button></section>
+<section class="pro" aria-labelledby="pro-h"><h2 id="pro-h">Simple pricing — Free calculator, Lifetime Pro available</h2><p>The acquisition calculators, Chrome extension, and basic side-by-side compare stay 100% free. Upgrade for executive underwriting reports, weighted multi-deal scoring, and broker-branded PDF &amp; CSV exports.</p><div class="pricing-grid">
+<div class="price-card">
+  <h3>Free</h3>
+  <div class="price-amount">$0 <span>forever</span></div>
+  <p class="muted small">Core acquisition calculator &amp; Chrome extension.</p>
+  <ul>
+    <li>All 12 industry acquisition calculators</li>
+    <li>Free Chrome, Edge &amp; Firefox listing import extension</li>
+    <li>Up to 50 cloud-saved deals (free account)</li>
+    <li>Side-by-side deal comparison (up to 4 deals)</li>
+    <li>Standard CSV export &amp; Treasury rate alerts</li>
+  </ul>
+  <a class="btn ghost" href="/#calculator">Use Free Calculator</a>
+</div>
+<div class="price-card featured">
+  <span class="price-badge">Lifetime Deal</span>
+  <h3>Pro Lifetime</h3>
+  <div class="price-amount">$49 <span>one-time</span></div>
+  <p class="muted small">Pay once, unlock every Pro report and export forever.</p>
+  <ul>
+    <li>Everything in Free, forever</li>
+    <li>Advanced Executive Underwriting Reports (DSCR cushion, SBA 1.25x check, -10%/-20%/-30% stress scenarios &amp; risk flags)</li>
+    <li>Enhanced multi-deal comparison with Weighted Deal Scorecard (0–100)</li>
+    <li>Broker-branded PDF &amp; CSV exports (your firm logo, name &amp; contact footer)</li>
+  </ul>
+  <a class="btn" href="/api/checkout?plan=lifetime">Get Lifetime Pro — $49</a>
+</div>
+<div class="price-card">
+  <h3>Pro Monthly</h3>
+  <div class="price-amount">$19 <span>/ month</span></div>
+  <p class="muted small">Flexible monthly subscription, cancel anytime.</p>
+  <ul>
+    <li>Everything in Free</li>
+    <li>Advanced Executive Underwriting Reports &amp; risk flags</li>
+    <li>Weighted Multi-Deal Comparison Scorecard</li>
+    <li>Broker-branded PDF &amp; CSV exports</li>
+  </ul>
+  <a class="btn ghost" href="/api/checkout?plan=monthly">Subscribe — $19/mo</a>
+</div>
+</div>
+<p class="muted small">Have an AppSumo or partner lifetime code? <a href="/redeem/">Redeem your code here (no credit card required) &rarr;</a></p></section>
 <section aria-labelledby="faq-h"><h2 id="faq-h">Frequently asked questions</h2>''' + ''.join('<h3>%s</h3><p>%s</p>' % (esc(q), esc(a)) for q, a in HOME_FAQ) + '</section>'
 page('/', 'Business Acquisition Deal Analyzer | Free ROI, DSCR and Seller Financing Calculator',
      'Free business acquisition calculator. Model price, bank and seller financing, cash flow after debt, DSCR and payback, then save and compare deals with a free account.',
@@ -243,7 +283,8 @@ for i in INDUSTRIES:
 acct = '''<h1>My deals</h1>
 <section id="acct-guest" hidden><p class="lede">Log in or create a free account to save and name deals, revisit them from any device, compare them side by side and opt in to Treasury rate alerts. No credit card.</p><div class="cta"><button type="button" class="btn big" data-auth="signup">Create free account</button><button type="button" class="btn big ghost" data-auth="login">Log in</button></div></section>
 <div id="acct-app"><div id="acct-main" hidden>
-<p class="muted">Signed in as <strong id="acct-email"></strong>. <a href="/#calculator">Analyze a new deal</a></p>
+<p class="muted">Signed in as <strong id="acct-email"></strong> <span id="acct-plan-badge" class="plan-badge free">Free</span> · <a href="/#calculator">Analyze a new deal</a> · <a href="/pricing/">Plans</a> · <a href="/redeem/">Redeem code</a></p>
+<section id="acct-upgrade-banner" class="callout no-print" hidden><strong>Upgrade to Pro Lifetime ($49 one-time)</strong> for Executive Underwriting PDF Reports, Weighted Multi-Deal Scorecards, and Broker-Branded Exports. <a class="btn small" href="/api/checkout?plan=lifetime">Get Lifetime Pro — $49</a> <a class="btn small ghost" href="/redeem/">Redeem code</a></section>
 <section id="import-box" class="callout" hidden>You have <strong id="import-n">0</strong> deal(s) saved only on this device. <button type="button" class="btn small" id="import-go">Move them to my account</button></section>
 <section aria-labelledby="sd-h"><h2 id="sd-h">Saved deals <span id="deal-count" class="muted small"></span></h2><div id="deal-list"></div><button type="button" class="btn ghost small" id="csv-all">Export all deals (CSV)</button></section>
 <section aria-labelledby="cp-h"><h2 id="cp-h">Compare deals</h2><div id="compare"></div></section>
@@ -254,9 +295,64 @@ acct = '''<h1>My deals</h1>
 <section aria-labelledby="st-h"><h2 id="st-h">Settings</h2><label>Name<input id="acct-name" maxlength="80" autocomplete="name"></label><button type="button" class="btn small" id="name-save">Save name</button> <span id="name-msg" class="muted" role="status"></span>
 <h3>Change password</h3><label>Current password<input id="pw-cur" type="password" autocomplete="current-password"></label><label>New password (8+ characters)<input id="pw-new" type="password" autocomplete="new-password" minlength="8"></label><button type="button" class="btn small" id="pw-save">Change password</button> <span id="pw-msg" class="muted" role="status"></span>
 <h3>Delete account</h3><p class="muted">Removes your account, saved deals and alert settings permanently.</p><button type="button" class="btn small danger" id="del-acct">Delete my account</button> <span id="del-msg" class="muted" role="status"></span></section>
-<section class="pro" aria-labelledby="pr-h"><h2 id="pr-h">Pro, coming soon</h2><p>Optional extras are being considered. Everything on this page stays free. Nothing to buy today.</p><button type="button" class="btn ghost" disabled>Pro: coming soon</button></section>
+<section aria-labelledby="br-h" class="no-print"><h2 id="br-h">Broker-branded exports (Pro)</h2>
+<div id="branding-lock" class="callout"><p>Add your brokerage or buyer logo, firm name, and contact footer to every printable PDF report and CSV export. <a href="/api/checkout?plan=lifetime">Get Lifetime Pro — $49</a> or <a href="/redeem/">redeem a code</a>.</p></div>
+<div id="branding-pro-fields" hidden>
+  <label>Firm or brokerage name<input id="br-firm" maxlength="120" placeholder="e.g. Summit Business Advisors"></label>
+  <label>Contact footer line<input id="br-contact" maxlength="200" placeholder="e.g. deals@summitadvisors.com · (555) 123-4567"></label>
+  <label>Firm logo (PNG/JPG/WebP/SVG, under 110 KB)<input id="br-logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label>
+  <div class="row"><img id="br-preview" class="brand-logo" alt="Firm logo preview" hidden><button type="button" class="btn small ghost" id="br-clear-logo">Remove logo</button></div>
+  <button type="button" class="btn small" id="br-save">Save broker branding</button> <span id="br-msg" class="muted" role="status"></span>
+</div></section>
+<dialog id="pro-report-dialog" class="report-dialog"><div id="pro-report-body"></div></dialog>
 </div></div>'''
 page('/account/', 'My deals | ' + NAME, 'Your saved business acquisition deals, comparison and free alert settings.', acct, None, ('calc.js', 'common.js', 'account.js'), noindex=True)
+
+# ---------- Pricing & Redeem ----------
+PRICING_FAQ = [
+  ('Does the free calculator or Chrome extension ever expire?', 'No. All 12 industry calculators, the Chrome extension, and basic saved-deal comparison stay free forever.'),
+  ('What is the difference between Pro Lifetime ($49) and Pro Monthly ($19/mo)?', 'Both unlock the exact same Pro features: Advanced Executive Underwriting Reports, Weighted Multi-Deal Scorecards, and Broker-Branded PDF & CSV exports. Pro Lifetime is a single $49 one-time payment with no recurring billing.'),
+  ('How do I redeem an AppSumo code?', 'Open the Redeem page, enter your name, email, password, and redemption code (no credit card required), and Lifetime Pro unlocks immediately.')
+]
+pricing_body = '''<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <span>Pricing</span></nav>
+<h1>Pricing — Free Calculator &amp; Pro Lifetime Deal</h1>
+<p class="lede">Keep the acquisition calculators and Chrome extension free forever. Upgrade to Pro for executive underwriting reports, weighted deal comparisons, and broker-branded PDF &amp; CSV exports.</p>
+''' + "<div class=\"pricing-grid\">\n<div class=\"price-card\">\n  <h3>Free</h3>\n  <div class=\"price-amount\">$0 <span>forever</span></div>\n  <p class=\"muted small\">Core acquisition calculator &amp; Chrome extension.</p>\n  <ul>\n    <li>All 12 industry acquisition calculators</li>\n    <li>Free Chrome, Edge &amp; Firefox listing import extension</li>\n    <li>Up to 50 cloud-saved deals (free account)</li>\n    <li>Side-by-side deal comparison (up to 4 deals)</li>\n    <li>Standard CSV export &amp; Treasury rate alerts</li>\n  </ul>\n  <a class=\"btn ghost\" href=\"/#calculator\">Use Free Calculator</a>\n</div>\n<div class=\"price-card featured\">\n  <span class=\"price-badge\">Lifetime Deal</span>\n  <h3>Pro Lifetime</h3>\n  <div class=\"price-amount\">$49 <span>one-time</span></div>\n  <p class=\"muted small\">Pay once, unlock every Pro report and export forever.</p>\n  <ul>\n    <li>Everything in Free, forever</li>\n    <li>Advanced Executive Underwriting Reports (DSCR cushion, SBA 1.25x check, -10%/-20%/-30% stress scenarios &amp; risk flags)</li>\n    <li>Enhanced multi-deal comparison with Weighted Deal Scorecard (0–100)</li>\n    <li>Broker-branded PDF &amp; CSV exports (your firm logo, name &amp; contact footer)</li>\n  </ul>\n  <a class=\"btn\" href=\"/api/checkout?plan=lifetime\">Get Lifetime Pro — $49</a>\n</div>\n<div class=\"price-card\">\n  <h3>Pro Monthly</h3>\n  <div class=\"price-amount\">$19 <span>/ month</span></div>\n  <p class=\"muted small\">Flexible monthly subscription, cancel anytime.</p>\n  <ul>\n    <li>Everything in Free</li>\n    <li>Advanced Executive Underwriting Reports &amp; risk flags</li>\n    <li>Weighted Multi-Deal Comparison Scorecard</li>\n    <li>Broker-branded PDF &amp; CSV exports</li>\n  </ul>\n  <a class=\"btn ghost\" href=\"/api/checkout?plan=monthly\">Subscribe — $19/mo</a>\n</div>\n</div>\n<p class=\"muted small\">Have an AppSumo or partner lifetime code? <a href=\"/redeem/\">Redeem your code here (no credit card required) &rarr;</a></p>" + '''
+<section aria-labelledby="pfaq-h"><h2 id="pfaq-h">Pricing FAQ</h2>''' + ''.join('<h3>%s</h3><p>%s</p>' % (esc(q), esc(a)) for q, a in PRICING_FAQ) + '</section>'
+page('/pricing/', 'Pricing — Pro Lifetime ($49) & Monthly ($19/mo) | ' + NAME,
+     'Business Deal Analyzer pricing: Free calculators and Chrome extension, Pro Lifetime for $49 one-time, or Pro Monthly for $19/month.',
+     pricing_body, [crumbs([('Home', '/'), ('Pricing', '/pricing/')]), faq_ld(PRICING_FAQ)], ('calc.js', 'common.js'))
+
+redeem_body = '''<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <span>Redeem Code</span></nav>
+<h1>Business Deal Analyzer — Redeem Lifetime Pro Code</h1>
+<p class="lede">Enter your AppSumo or partner redemption code below to unlock <strong>Pro Lifetime</strong> immediately. No credit card or phone number required.</p>
+<div class="redeem-box">
+  <div id="rd-tabs" class="redeem-tabs" role="group" aria-label="Account mode">
+    <button type="button" class="btn small ghost" id="rd-tab-signup" aria-pressed="true">Create account &amp; redeem</button>
+    <button type="button" class="btn small ghost" id="rd-tab-login" aria-pressed="false">Sign in &amp; redeem</button>
+  </div>
+  <p id="rd-signed-in" class="muted" hidden>Signed in as <strong id="rd-user-email"></strong>. Enter your code to upgrade this account to Pro Lifetime.</p>
+  <form id="redeem-form" novalidate>
+    <div id="rd-auth-fields">
+      <label id="rd-name-wrap">Full name<input id="rd-name" autocomplete="name" maxlength="80" placeholder="Your name"></label>
+      <label>Email address<input id="rd-email" type="email" autocomplete="email" required maxlength="200" placeholder="you@company.com"></label>
+      <label>Password<input id="rd-pw" type="password" autocomplete="new-password" required minlength="8" maxlength="200" placeholder="At least 8 characters"></label>
+      <p id="rd-pw-hint" class="muted small">Minimum 8 characters. No credit card required.</p>
+    </div>
+    <label>Redemption code<input id="rd-code" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="64" placeholder="e.g. BDANHCB36STMGWF"></label>
+    <p id="rd-err" class="err" role="alert"></p>
+    <button type="submit" class="btn big" id="rd-submit">Create account &amp; unlock Lifetime Pro</button>
+  </form>
+  <div id="rd-ok" hidden>
+    <h2>Pro Lifetime unlocked</h2>
+    <p>Your account now has full lifetime access to Advanced Executive Underwriting Reports, Weighted Multi-Deal Scorecards, and Broker-Branded PDF &amp; CSV exports.</p>
+    <p><a class="btn big" href="/account/">Open My Deals &amp; Pro Reports</a></p>
+  </div>
+</div>'''
+page('/redeem/', 'Redeem Lifetime Code | ' + NAME,
+     'Redeem your AppSumo or partner code to unlock Business Deal Analyzer Pro Lifetime with no credit card required.',
+     redeem_body, None, ('calc.js', 'common.js', 'redeem.js'), noindex=True)
+
 
 # ---------- browser extension + bookmark button ----------
 EXT_BODY = """<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <span>Browser extension</span></nav>
@@ -334,7 +430,7 @@ page('/terms/', 'Terms | ' + NAME, 'Terms of use for the free Business Deal Anal
 (OUT / '404.html').write_text(head('Page not found | ' + NAME, 'Page not found.', '/404', None, True) + HEADER + '<main id="main"><h1>Page not found</h1><p><a href="/">Back to the analyzer</a></p></main>' + footer() + scripts('calc.js', 'common.js') + '</body></html>')
 
 # ---------- sitemap, robots, headers ----------
-urls = ['/'] + ['/%s/' % i['slug'] for i in INDUSTRIES] + ['/extension/', '/extension/privacy/', '/privacy/', '/terms/']
+urls = ['/'] + ['/%s/' % i['slug'] for i in INDUSTRIES] + ['/pricing/', '/extension/', '/extension/privacy/', '/privacy/', '/terms/']
 lastmod = BUILD_DATE
 (OUT / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join('<url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n' % (BASE, u, lastmod) for u in urls) + '</urlset>\n')
 (OUT / 'robots.txt').write_text('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /account/\n\nSitemap: %s/sitemap.xml\n' % BASE)

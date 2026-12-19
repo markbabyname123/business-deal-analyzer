@@ -274,3 +274,28 @@ body.drawer-open{overflow:hidden}
 .saved-flash{font-weight:700;color:#175c2a;align-self:center}
 .print-url{display:none}
 @media print{.print-url:not([hidden]){display:block}}
+
+/* Pricing, Lifetime Deal, AppSumo Redeem & Broker-Branded Reports */
+.pricing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;margin:20px 0}
+.price-card{background:#fff;border:1px solid #d5dbe3;border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:12px;position:relative}
+.price-card.featured{border:2px solid #0f766e;box-shadow:0 8px 24px rgba(15,118,110,.12)}
+.price-badge{display:inline-block;align-self:flex-start;background:#0f766e;color:#fff;font-size:.75rem;font-weight:700;padding:3px 10px;border-radius:999px;letter-spacing:.03em;text-transform:uppercase}
+.price-amount{font-size:2rem;font-weight:800;line-height:1.1;margin:4px 0}
+.price-amount span{font-size:.95rem;font-weight:500;color:#52606d}
+.price-card ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;flex:1}
+.price-card .btn{text-align:center;width:100%}
+.plan-badge{display:inline-block;font-size:.78rem;font-weight:700;padding:2px 9px;border-radius:999px;vertical-align:middle;margin-left:6px}
+.plan-badge.pro{background:#d1fae5;color:#065f46;border:1px solid #10b981}
+.plan-badge.free{background:#e5e7eb;color:#374151}
+.redeem-box{max-width:520px;background:#fff;border:1px solid #d5dbe3;border-radius:12px;padding:24px;margin:20px 0}
+.redeem-tabs{display:flex;gap:8px;margin-bottom:16px}
+.redeem-tabs button[aria-pressed="true"]{background:#0f766e;color:#fff;border-color:#0f766e}
+.brand-banner{display:flex;align-items:center;gap:14px;border-bottom:2px solid #0f766e;padding-bottom:12px;margin-bottom:14px}
+.brand-logo{max-height:48px;max-width:160px;object-fit:contain}
+.report-dialog{max-width:860px;width:95vw;border:1px solid #cbd5e1;border-radius:12px;padding:24px}
+.report-dialog::backdrop{background:rgba(15,23,42,.55)}
+.report-footer{margin-top:16px;padding-top:10px;border-top:1px solid #e2e8f0}
+@media print{
+  header.top,footer,.no-print,#acct-guest,#import-box,#acct-upgrade-banner{display:none!important}
+  .report-dialog{position:static;border:0;width:100%;max-width:none;padding:0}
+}

@@ -29,7 +29,9 @@
   Cache-Control: no-cache
 /demo.js
   Cache-Control: no-cache
-/style.39844c6c47.css
+/redeem.js
+  Cache-Control: no-cache
+/style.ca910b4c2d.css
   Cache-Control: public, max-age=31536000, immutable
 /calc.f7980f93dd.js
   Cache-Control: public, max-age=31536000, immutable
@@ -37,15 +39,17 @@
   Cache-Control: public, max-age=31536000, immutable
 /shot.18c44fca9a.js
   Cache-Control: public, max-age=31536000, immutable
-/common.5b2769e5fe.js
+/common.ceccf121aa.js
   Cache-Control: public, max-age=31536000, immutable
 /app.6e5f2fb6fa.js
   Cache-Control: public, max-age=31536000, immutable
-/account.f2427f19bf.js
+/account.ed36738d42.js
   Cache-Control: public, max-age=31536000, immutable
 /extpage.7078af558d.js
   Cache-Control: public, max-age=31536000, immutable
 /demo.19494aa3df.js
+  Cache-Control: public, max-age=31536000, immutable
+/redeem.f6eea1bf2a.js
   Cache-Control: public, max-age=31536000, immutable
 /ocr-ee1cd125f3/*
   Cache-Control: public, max-age=31536000, immutable
