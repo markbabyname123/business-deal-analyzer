@@ -436,7 +436,7 @@ lastmod = BUILD_DATE
 (OUT / 'robots.txt').write_text('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /account/\n\nSitemap: %s/sitemap.xml\n' % BASE)
 (OUT / 'd252f4123a00cd250ca1311694aeca41.txt').write_text('d252f4123a00cd250ca1311694aeca41')  # IndexNow key file
 (OUT / 'googlea5fec50d95725a24.html').write_text('google-site-verification: googlea5fec50d95725a24.html\n')  # Search Console
-(OUT / '_routes.json').write_text('{"version":1,"include":["/","/api/*"],"exclude":[]}')  # Functions: old-address 301 on / and the API only
+(OUT / '_routes.json').write_text('{"version":1,"include":["/*"],"exclude":[]}')  # Functions: old-address 301 on every path (plus the API)
 # Cache rules: pages and plain-named files are always re-checked; hashed files never change, so they are kept for a year.
 # The OCR worker gets its own narrow CSP (it can load nothing from other sites; eval is allowed only inside the worker so older iPhones can run WebAssembly).
 CACHE_RULES = ''.join('/%s\n  Cache-Control: no-cache\n' % f for f in ASSET) + ''.join('/%s\n  Cache-Control: public, max-age=31536000, immutable\n' % v for v in ASSET.values()) + (
